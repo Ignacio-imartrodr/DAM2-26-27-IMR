@@ -1,14 +1,25 @@
 package PSER.examenes.ud1.corregido;
 
+import java.util.Random;
+
 public class Hijo extends Familiar {
+    final static Random rnd = new Random();
     final int MIN_ESPERA;
     final int MAX_ESPERA;
     final int NUM_RETIRADAS;
     
     public Hijo(String name, Hucha general, int minEspera, int maxEspera, int numRetiradas, Semana semana) {
         super(name, general, semana);
-        MIN_ESPERA = minEspera;
-        MAX_ESPERA = maxEspera;
+        if (minEspera > maxEspera) {
+            MIN_ESPERA = maxEspera;
+            MAX_ESPERA = minEspera;
+        } else {
+            MIN_ESPERA = minEspera;
+            MAX_ESPERA = maxEspera;
+        }
+        if (numRetiradas < 0) {
+            throw new IllegalArgumentException("El número de retiradas no puede ser negativo");
+        }
         NUM_RETIRADAS = numRetiradas;
     }
 
@@ -22,7 +33,7 @@ public class Hijo extends Familiar {
                 hablar("Semana " + getSemana() + " (retirada " + i + "), retiró: " + retirada);
             }
             try {
-                Thread.sleep(MIN_ESPERA, MAX_ESPERA);
+                Thread.sleep(rnd.nextInt(MIN_ESPERA, MAX_ESPERA + 1));
             } catch (InterruptedException e) {
                 e.printStackTrace();
             }
