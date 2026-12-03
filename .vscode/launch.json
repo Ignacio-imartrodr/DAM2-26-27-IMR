@@ -8,6 +8,20 @@
             "type": "java",
             "name": "Cliente",
             "request": "launch",
+            "mainClass": "PSER.ud2.servidor_cliente.Cliente",
+            "projectName": "DAM2-26-27-IMR_81cea406"
+        },
+        {
+            "type": "java",
+            "name": "Servidor",
+            "request": "launch",
+            "mainClass": "PSER.ud2.servidor_cliente.Servidor",
+            "projectName": "DAM2-26-27-IMR_81cea406"
+        },
+        {
+            "type": "java",
+            "name": "Cliente",
+            "request": "launch",
             "mainClass": "PSER.ud2.Cliente",
             "projectName": "DAM2-26-27-IMR_81cea406"
         },

@@ -1,4 +1,4 @@
-package PSER.ud2.servidor_cliente;
+package PSER.ud2.servidor_cliente.basico;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -25,8 +25,6 @@ public class Cliente {
             // RECIBIMOS ...
             String strRecibido = in.readUTF();
             System.out.println("Cliente recibe: " + strRecibido);
-            if (!mensaje.equals(strRecibido))
-                System.out.println("Ha ocurrido un problema: las cadenas son distintas.");
             System.out.println("**************************************");
         }
         sc.close();

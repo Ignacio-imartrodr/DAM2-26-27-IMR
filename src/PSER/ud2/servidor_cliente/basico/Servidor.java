@@ -1,4 +1,4 @@
-package PSER.ud2.servidor_cliente;
+package PSER.ud2.servidor_cliente.basico;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -19,12 +19,12 @@ public class Servidor {
             System.out.println("Servidor arriba");
             int nCliente = 1;
             while (!apagar) {
-                
                 try {
                     Socket socket = serverSocket.accept(); // Esperamos por un cliente
                     if (!apagar) {
                         escuchador = new InnerServidor("c" + nCliente++, socket);
                         escuchador.start();
+                        //InnerServidor.run("c" + nCliente++, socket);
                     }
                 } catch (IOException e) {
                     System.out.println("Servidor abajo");
@@ -43,6 +43,10 @@ public class Servidor {
 
         @Override
         public void run() {
+            run(getName(), socket);
+        }
+
+        public static void run(String nombre, Socket socket){
             SocketAddress clientAddress = socket.getRemoteSocketAddress();
             System.out.println("Ha conectado " + clientAddress);
             try (DataInputStream in = new DataInputStream(socket.getInputStream());
@@ -57,15 +61,13 @@ public class Servidor {
                         apagar = true;
                         serverSocket.close();
                     } else {
-                        System.out.println("Para cliente: " + getName());
+                        System.out.println("Para cliente: " + nombre);
                         System.out.println("Servidor retransmite: " + str);
                         System.out.println("****************************");
                     }
                 }
                 socket.close();
-            } catch (Exception e) {
-                // TODO: handle exception
-            }
-        }
+            } catch (Exception e) { }
+        } 
     }
 }
