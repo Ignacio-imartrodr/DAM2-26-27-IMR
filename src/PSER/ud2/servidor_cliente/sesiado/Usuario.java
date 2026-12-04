@@ -1,31 +1,38 @@
 package PSER.ud2.servidor_cliente.sesiado;
 
+import java.io.Serializable;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Map.Entry;
 
-public class Usuario {
+public class Usuario implements Serializable, Comparable<Usuario> {
     private String name;
     private Map<Servidor, Integer> numInicios;
     private String password;
+    
     public Usuario(String name, String password) {
         this.name = name;
         this.password = password;
+        numInicios = new HashMap<>();
     }
     public Usuario(String name) {
-        this.name = name;
-        this.password = null;
+        this(name, null);
     }
 
     public String getName() {
-        return name;
+        synchronized(name){
+            return name;
+        }
     }
     
     public boolean setName(String name, String password) {
-        if (this.password == password || (password != null && this.password.equals(password))) {
-            this.name = name;
-            return true;
+        synchronized(name){
+            if (this.password == password || (password != null && this.password.equals(password))) {
+                this.name = name;
+                return true;
+            }
+            return false;
         }
-        return false;
     }
 
     public boolean setName(String name) {
@@ -33,27 +40,86 @@ public class Usuario {
     }
 
     public int getNumIniciosServidor(Servidor servidor) {
-        return numInicios.getOrDefault(servidor, 0);
-    }
-    public synchronized int getNumIniciosTotales() {
-        int inicios = 0;
-        for (Entry<Servidor, Integer> entrada : numInicios.entrySet()) {
-            inicios += numInicios.getOrDefault(entrada.getKey(), 0);
+        synchronized(numInicios){
+            return numInicios.getOrDefault(servidor, 0);
         }
-        return inicios;
     }
-    // TODO addInicios
-    public void setNumInicios(Map<Servidor, Integer> numInicios) {
-        this.numInicios = numInicios;
+
+    public int getNumIniciosTotales() {
+        synchronized(numInicios){
+            int inicios = 0;
+            for (Entry<Servidor, Integer> entrada : numInicios.entrySet()) {
+                inicios += numInicios.getOrDefault(entrada.getKey(), 0);
+            }
+            return inicios;
+        }
     }
+    
+    public void addInicio(Servidor servidor) {
+        synchronized(numInicios){
+            numInicios.put(servidor, numInicios.getOrDefault(servidor, 0) + 1);
+        }
+    }
+
     public String getPassword() {
-        return password;
-    }
-    public boolean setPassword(String newPassword, String oldPassword) {
-        if (this.password == oldPassword || (oldPassword != null && this.password.equals(oldPassword))) {
-            this.password = newPassword;
-            return true;
+        synchronized(password){
+            return password;
         }
-        return false;
     }
+    
+    public boolean setPassword(String newPassword, String oldPassword) {
+        synchronized(password){
+            if (this.password == oldPassword || (oldPassword != null && this.password.equals(oldPassword))) {
+                this.password = newPassword;
+                return true;
+            }
+            return false;
+        }
+    }
+
+    @Override
+    public int hashCode() {
+        final int prime = 31;
+        int result = 1;
+        result = prime * result + ((name == null) ? 0 : name.hashCode());
+        result = prime * result + ((password == null) ? 0 : password.hashCode());
+        return result;
+    }
+
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj)
+            return true;
+        if (obj == null)
+            return false;
+        if (getClass() != obj.getClass())
+            return false;
+        Usuario other = (Usuario) obj;
+        if (name == null) {
+            if (other.name != null)
+                return false;
+        } else if (!name.equals(other.name))
+            return false;
+        if (password == null) {
+            if (other.password != null)
+                return false;
+        } else if (!password.equals(other.password))
+            return false;
+        return true;
+    }
+    
+    public int compareTo(Usuario u) {
+        int compNombreNoCase = name.compareToIgnoreCase(u.name);
+        if (compNombreNoCase != 0) {
+            return compNombreNoCase;
+        }
+
+        int compInicios = Integer.compare(getNumIniciosTotales(), u.getNumIniciosTotales());
+        if (compInicios != 0) {
+            return compInicios;
+        }
+        
+        return name.compareTo(u.name);
+    }
+    
 }

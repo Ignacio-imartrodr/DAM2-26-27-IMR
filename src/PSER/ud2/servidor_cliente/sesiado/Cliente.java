@@ -1,34 +1,71 @@
 package PSER.ud2.servidor_cliente.sesiado;
 
 import java.io.DataInputStream;
-import java.io.DataOutputStream;
 import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.net.Socket;
 import java.util.Scanner;
 
 public class Cliente {
-    private Config config;
-    public static void main(String[] args) throws IOException {
-        String servidor = "localhost", FIN = "fin", mensaje = "";
-        int puerto = 7; // puerto ECHO
+    private Usuario us;
+    private Config conf;
+
+    public Cliente(Usuario us, Config conf) {
+        this.us = us;
+        this.conf = conf;
+    }
+
+    public Usuario getUs() {
+        return us;
+    }
+
+    public Config getConf() {
+        return conf;
+    }
+
+
+    public void conectar() throws IOException {
+        String mensaje = "";
         Scanner sc = new Scanner(System.in);
         //System.out.println("Introduzca el servidor:");
         //servidor = sc.nextLine();
-        Socket socket = new Socket(servidor, puerto);
+        Socket socket = new Socket(conf.getDirecServer(), conf.getPuerto());
         DataInputStream in = new DataInputStream(socket.getInputStream());
-        DataOutputStream out = new DataOutputStream(socket.getOutputStream());
-        System.out.println("Conectado con el servidor");
-        while (!mensaje.equalsIgnoreCase(FIN)) {
+        ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream());
+        // INDICAMOS QUIENES SOMOS Y VERIFICAMOS CONEXIÓN...
+        out.writeObject(us);
+        String strRecibido = in.readUTF();
+        boolean ConexionRechazada = strRecibido.split(":")[0].equals("0");
+        System.out.println(strRecibido.split(":")[1]);
+        while (!mensaje.equalsIgnoreCase(conf.getFin()) && !ConexionRechazada) {
             // ENVIAMOS ...
+            System.out.print("Mensaje: ");
             mensaje = sc.nextLine();
             out.writeUTF(mensaje);
             System.out.println("Cliente envía: " + mensaje);
             // RECIBIMOS ...
-            String strRecibido = in.readUTF();
+            strRecibido = in.readUTF();
             System.out.println("Cliente recibe: " + strRecibido);
             System.out.println("**************************************");
         }
         sc.close();
         socket.close();
+    }
+    
+    public static void main(String[] args) throws IOException {
+        Scanner sc = new Scanner(System.in);
+
+        System.out.print("Nombre de usuario?: ");
+        String nombre = sc.nextLine();
+        
+        System.out.print("Contraseña?: ");
+        String password = sc.nextLine();
+        password = password == "" ? null : password;
+
+        Cliente c = new Cliente(new Usuario(nombre, password), new Config());
+
+        c.conectar();
+        sc.close();
     }
 }
