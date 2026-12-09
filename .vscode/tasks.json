@@ -1,0 +1,239 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Sesiado: compilar",
+            "type": "process",
+            "command": "javac",
+            "args": [
+                "-d",
+                "${workspaceFolder}\\bin",
+                "-cp",
+                "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\sesiado\\Config.java",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\sesiado\\Usuario.java",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\sesiado\\Servidor.java",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\sesiado\\Cliente.java"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": {
+                "owner": "javac",
+                "fileLocation": "absolute",
+                "pattern": {
+                    "regexp": "^(.*\\.java):(\\d+): (error|warning): (.*)$",
+                    "file": 1,
+                    "line": 2,
+                    "severity": 3,
+                    "message": 4
+                }
+            },
+            "presentation": {
+                "reveal": "never",
+                "close": true
+            }
+        },
+        {
+            "label": "Sesiado: abrir Servidor",
+            "type": "process",
+            "command": "java",
+            "args": [
+                "-cp",
+                "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
+                "PSER.ud2.servidor_cliente.sesiado.Servidor"
+            ],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "sesiado",
+                "reveal": "always",
+                "focus": false
+            }
+        },
+        {
+            "label": "Sesiado: abrir Cliente 1",
+            "type": "process",
+            "command": "java",
+            "args": [
+                "-cp",
+                "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
+                "PSER.ud2.servidor_cliente.sesiado.Cliente"
+            ],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "sesiado",
+                "reveal": "always",
+                "focus": false
+            }
+        },
+        {
+            "label": "Sesiado: abrir Cliente 2",
+            "type": "process",
+            "command": "java",
+            "args": [
+                "-cp",
+                "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
+                "PSER.ud2.servidor_cliente.sesiado.Cliente"
+            ],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "sesiado",
+                "reveal": "always",
+                "focus": false
+            }
+        },
+        {
+            "label": "Sesiado: abrir Cliente 3",
+            "type": "process",
+            "command": "java",
+            "args": [
+                "-cp",
+                "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
+                "PSER.ud2.servidor_cliente.sesiado.Cliente"
+            ],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "sesiado",
+                "reveal": "always",
+                "focus": false
+            }
+        },
+        {
+            "label": "Sesiado: lanzar procesos",
+            "dependsOn": [
+                "Sesiado: abrir Servidor",
+                "Sesiado: abrir Cliente 1",
+                "Sesiado: abrir Cliente 2",
+                "Sesiado: abrir Cliente 3"
+            ],
+            "dependsOrder": "parallel",
+            "problemMatcher": []
+        },
+        {
+            "label": "Sesiado: Servidor + 3 clientes (paneles)",
+            "dependsOn": [
+                "Sesiado: compilar",
+                "Sesiado: lanzar procesos"
+            ],
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        },
+        {
+            "label": "Chat: compilar",
+            "type": "process",
+            "command": "javac",
+            "args": [
+                "-d",
+                "${workspaceFolder}\\bin",
+                "-cp",
+                "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat\\Config.java",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat\\Usuario.java",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat\\Servidor.java",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat\\Cliente.java"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": {
+                "owner": "javac",
+                "fileLocation": "absolute",
+                "pattern": {
+                    "regexp": "^(.*\\.java):(\\d+): (error|warning): (.*)$",
+                    "file": 1,
+                    "line": 2,
+                    "severity": 3,
+                    "message": 4
+                }
+            },
+            "presentation": {
+                "reveal": "never",
+                "close": true
+            }
+        },
+        {
+            "label": "Chat: abrir Servidor",
+            "type": "process",
+            "command": "java",
+            "args": [
+                "-cp",
+                "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
+                "PSER.ud2.servidor_cliente.chat.Servidor"
+            ],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "chat",
+                "reveal": "always",
+                "focus": false
+            }
+        },
+        {
+            "label": "Chat: abrir Cliente 1",
+            "type": "process",
+            "command": "java",
+            "args": [
+                "-cp",
+                "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
+                "PSER.ud2.servidor_cliente.chat.Cliente"
+            ],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "chat",
+                "reveal": "always",
+                "focus": false
+            }
+        },
+        {
+            "label": "Chat: abrir Cliente 2",
+            "type": "process",
+            "command": "java",
+            "args": [
+                "-cp",
+                "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
+                "PSER.ud2.servidor_cliente.chat.Cliente"
+            ],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "chat",
+                "reveal": "always",
+                "focus": false
+            }
+        },
+        {
+            "label": "Chat: abrir Cliente 3",
+            "type": "process",
+            "command": "java",
+            "args": [
+                "-cp",
+                "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
+                "PSER.ud2.servidor_cliente.chat.Cliente"
+            ],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "chat",
+                "reveal": "always",
+                "focus": false
+            }
+        },
+        {
+            "label": "Chat: lanzar procesos",
+            "dependsOn": [
+                "Chat: abrir Servidor",
+                "Chat: abrir Cliente 1",
+                "Chat: abrir Cliente 2",
+                "Chat: abrir Cliente 3"
+            ],
+            "dependsOrder": "parallel",
+            "problemMatcher": []
+        },
+        {
+            "label": "Chat: Servidor + 3 Clientes",
+            "dependsOn": [
+                "Chat: compilar",
+                "Chat: lanzar procesos"
+            ],
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        }
+    ]
+}

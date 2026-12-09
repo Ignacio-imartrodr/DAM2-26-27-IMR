@@ -7,7 +7,7 @@ import java.util.Map.Entry;
 
 public class Usuario implements Serializable, Comparable<Usuario> {
     private String name;
-    private Map<Servidor, Integer> numInicios;
+    private Map<String, Integer> numInicios;
     private String password;
     
     public Usuario(String name, String password) {
@@ -39,25 +39,25 @@ public class Usuario implements Serializable, Comparable<Usuario> {
         return setName(name, null);
     }
 
-    public int getNumIniciosServidor(Servidor servidor) {
+    public int getNumIniciosServidor(String idServidor) {
         synchronized(numInicios){
-            return numInicios.getOrDefault(servidor, 0);
+            return numInicios.getOrDefault(idServidor, 0);
         }
     }
 
     public int getNumIniciosTotales() {
         synchronized(numInicios){
             int inicios = 0;
-            for (Entry<Servidor, Integer> entrada : numInicios.entrySet()) {
+            for (Entry<String, Integer> entrada : numInicios.entrySet()) {
                 inicios += numInicios.getOrDefault(entrada.getKey(), 0);
             }
             return inicios;
         }
     }
     
-    public void addInicio(Servidor servidor) {
+    public void addInicio(String idServidor) {
         synchronized(numInicios){
-            numInicios.put(servidor, numInicios.getOrDefault(servidor, 0) + 1);
+            numInicios.put(idServidor, numInicios.getOrDefault(idServidor, 0) + 1);
         }
     }
 

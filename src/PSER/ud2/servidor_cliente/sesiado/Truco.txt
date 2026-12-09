@@ -1,0 +1,3 @@
+Ctrl + Shift + P (Paleta de comandos) > Tasks: Run Task > Sesiado: Servidor + 3 Clientes (paneles)
+
+Esto te ejecuta automaticamente las 4 terminales en columna gracias a la Task configurada.

@@ -1,6 +1,5 @@
 package PSER.ud2.servidor_cliente.sesiado;
 
-import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -31,10 +30,11 @@ public class Cliente {
         //System.out.println("Introduzca el servidor:");
         //servidor = sc.nextLine();
         Socket socket = new Socket(conf.getDirecServer(), conf.getPuerto());
-        DataInputStream in = new DataInputStream(socket.getInputStream());
         ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream());
+        ObjectInputStream in = new ObjectInputStream(socket.getInputStream());
         // INDICAMOS QUIENES SOMOS Y VERIFICAMOS CONEXIÓN...
         out.writeObject(us);
+        out.flush();
         String strRecibido = in.readUTF();
         boolean ConexionRechazada = strRecibido.split(":")[0].equals("0");
         System.out.println(strRecibido.split(":")[1]);
@@ -43,11 +43,24 @@ public class Cliente {
             System.out.print("Mensaje: ");
             mensaje = sc.nextLine();
             out.writeUTF(mensaje);
-            System.out.println("Cliente envía: " + mensaje);
+            out.flush();
             // RECIBIMOS ...
             strRecibido = in.readUTF();
             System.out.println("Cliente recibe: " + strRecibido);
             System.out.println("**************************************");
+        }
+        
+        Object obj = null;
+        try {
+            obj = in.readObject();
+        } catch (ClassNotFoundException e){
+            System.err.println("Objeto no reconocido, se esperaba el Usuario actualizado");
+        } catch(IOException e) {
+            e.printStackTrace();
+        }
+
+        if (obj != null && obj instanceof Usuario) {
+            us = (Usuario) obj;
         }
         sc.close();
         socket.close();

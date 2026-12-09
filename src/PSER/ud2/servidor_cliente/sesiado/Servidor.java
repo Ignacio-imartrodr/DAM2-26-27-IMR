@@ -1,6 +1,5 @@
 package PSER.ud2.servidor_cliente.sesiado;
 
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -10,26 +9,37 @@ import java.net.SocketAddress;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 public class Servidor {
+    private String id;
     private Config conf;
     private GestorConexiones gestConex;
     private boolean off = false;
     private ServerSocket serverSocket;
 
-    public Servidor(Config conf, Set<Usuario> administradores) throws IOException {
+    public Servidor(Config conf, String id, Set<Usuario> administradores) throws IOException {
         this.conf = conf;
-        this.serverSocket = new ServerSocket(conf.getPuerto());
         this.gestConex = new GestorConexiones(administradores);
+        this.serverSocket = null;
+        if (id == null) {
+            this.id = Objects.toIdentityString(this);
+        } else {
+            this.id = id;
+        }
     }
 
     public Servidor(Config conf, Usuario... administradores) throws IOException {
-        this(conf, Set.of(administradores));
+        this(conf, null, Set.of(administradores));
     }
 
     public Config getConfig(){
         return conf;
+    }
+
+    public String getId(){
+        return id;
     }
 
     public boolean isOff(){
@@ -44,16 +54,26 @@ public class Servidor {
     public boolean shutdown(Usuario usuario) {
         if (gestConex.validarAdministrador(usuario)) {
             off = true;
+            try {
+                serverSocket.close();
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
         }
         return off;
     }
 
-    public void turnOn(Usuario usuario){
-        if (gestConex.validarAdministrador(usuario)) {
-            off = false;
-            funcionamiento();
+    public void turnOn(Usuario usuario) throws IOException {
+        if (!gestConex.validarAdministrador(usuario)) {
+            throw new IllegalAccessError(usuario.getName() + " no tiene permisos para encender el servidor");
         }
-        throw new IllegalAccessError(usuario.getName() + " no tiene permisos para encender el servidor");
+
+        if (serverSocket == null || serverSocket.isClosed()) {
+            serverSocket = new ServerSocket(conf.getPuerto());
+        }
+
+        off = false;
+        funcionamiento();
     }
 
     private void funcionamiento(){
@@ -68,9 +88,10 @@ public class Servidor {
                     escuchador.start();
                 }
             } catch (IOException e) {
-                System.out.println("Servidor apagado");
+                //Se apagó el servidor
             }
         }
+        System.out.println("Servidor apagado");
     }
     
     public static void main(String[] args) throws IOException {
@@ -94,17 +115,22 @@ public class Servidor {
         @Override
         public void run() {
             SocketAddress clientAddress = socket.getRemoteSocketAddress();
-            System.out.println("Ha conectado " + clientAddress);
-            try (ObjectInputStream in = new ObjectInputStream(socket.getInputStream());
-                DataOutputStream out = new DataOutputStream(socket.getOutputStream());) {
+            System.out.println("Se ha conectado " + clientAddress);
+            try (ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream());
+                ObjectInputStream in = new ObjectInputStream(socket.getInputStream());) {
                 boolean salir;
                 // Obtenemos el usuario y lo validamos
                 us = (Usuario) in.readObject();
                 salir = !servidor.confirmarConexion(us);
                 out.writeUTF(salir ? ("0:Conexion rechazada, usuario \"" + us.getName() + "\"ya está conectado") : "1:Conexion establecida");
+                out.flush();
+                if (!salir) {
+                    us.addInicio(servidor.getId());
+                }
                 while (!salir) {
                     String str = in.readUTF();
                     out.writeUTF(str);
+                    out.flush();
                     if (str.equalsIgnoreCase(servidor.getConfig().getFin()))
                         salir = true;
                     else if (str.equalsIgnoreCase(servidor.getConfig().getApagar()) && !servidor.isOff()) {
@@ -114,8 +140,21 @@ public class Servidor {
                         System.out.println("****************************");
                     }
                 }
-                socket.close();
-            } catch (Exception e) { }
+                out.writeObject(us);
+                
+                out.flush();
+            } catch (ClassNotFoundException | ClassCastException e) {
+                System.err.println("Objeto no reconocido, se esperaba el Usuario del cliente");
+            } catch (Exception e) {
+                e.printStackTrace();
+            } finally {
+                try {
+                    socket.close();
+                    System.out.println("Se ha desconectado " + clientAddress);
+                } catch (IOException e) {
+                    e.printStackTrace();
+                }
+            }
         }
     }
 

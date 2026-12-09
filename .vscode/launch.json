@@ -6,6 +6,38 @@
     "configurations": [
         {
             "type": "java",
+            "name": "Sesiado - Servidor",
+            "request": "launch",
+            "mainClass": "PSER.ud2.servidor_cliente.sesiado.Servidor",
+            "projectName": "DAM2-26-27-IMR_81cea406",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Sesiado - Cliente 1",
+            "request": "launch",
+            "mainClass": "PSER.ud2.servidor_cliente.sesiado.Cliente",
+            "projectName": "DAM2-26-27-IMR_81cea406",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Sesiado - Cliente 2",
+            "request": "launch",
+            "mainClass": "PSER.ud2.servidor_cliente.sesiado.Cliente",
+            "projectName": "DAM2-26-27-IMR_81cea406",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Sesiado - Cliente 3",
+            "request": "launch",
+            "mainClass": "PSER.ud2.servidor_cliente.sesiado.Cliente",
+            "projectName": "DAM2-26-27-IMR_81cea406",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
             "name": "Cliente",
             "request": "launch",
             "mainClass": "PSER.ud2.servidor_cliente.sesiado.Cliente",
@@ -30,20 +62,6 @@
             "name": "Servidor",
             "request": "launch",
             "mainClass": "PSER.ud2.servidor_cliente.Servidor",
-            "projectName": "DAM2-26-27-IMR_81cea406"
-        },
-        {
-            "type": "java",
-            "name": "Cliente",
-            "request": "launch",
-            "mainClass": "PSER.ud2.Cliente",
-            "projectName": "DAM2-26-27-IMR_81cea406"
-        },
-        {
-            "type": "java",
-            "name": "Servidor",
-            "request": "launch",
-            "mainClass": "PSER.ud2.Servidor",
             "projectName": "DAM2-26-27-IMR_81cea406"
         },
         {
@@ -426,6 +444,18 @@
                 "src",
                 "README.md"
             ]
+        }
+    ],
+    "compounds": [
+        {
+            "name": "Sesiado - Servidor y 3 clientes",
+            "configurations": [
+                "Sesiado - Servidor",
+                "Sesiado - Cliente 1",
+                "Sesiado - Cliente 2",
+                "Sesiado - Cliente 3"
+            ],
+            "stopAll": true
         }
     ]
 }

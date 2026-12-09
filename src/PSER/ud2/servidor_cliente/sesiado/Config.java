@@ -9,7 +9,7 @@ public class Config {
     public Config() {
         this.apagar = "shutdown";
         this.fin = "fin";
-        this.puerto = 7; // puerto Dinámico cualquiera
+        this.puerto = 7; // puerto Echo
         this.direcServer = "localhost";
     }
 
