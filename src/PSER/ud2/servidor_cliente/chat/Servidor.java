@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.Map.Entry;
 
 public class Servidor {
     private static int cantServidores = 0;
@@ -22,7 +23,7 @@ public class Servidor {
 
     public Servidor(Config conf, String id, Set<Usuario> administradores) throws IOException {
         this.conf = conf;
-        conf.setPuerto(conf.getPuerto() + cantServidores);
+        conf.setPuerto(conf.getPuerto() + cantServidores++);
         this.gestConex = new GestorConexiones(administradores);
         this.serverSocket = null;
         if (id == null) {
@@ -34,10 +35,6 @@ public class Servidor {
 
     public Servidor(Config conf, Usuario... administradores) throws IOException {
         this(conf, null, Set.of(administradores));
-    }
-
-    public Config getConfig(){
-        return conf;
     }
 
     public String getId(){
@@ -53,7 +50,7 @@ public class Servidor {
     }
 
     public boolean enterChat(ConexionServidor conexionServidor, String chat){
-        if (chat.equals(conf.getFin()) || chat.equals(conf.getApagar())) {
+        if (chat.equals(conf.getComand("FIN")) || chat.equals(conf.getComand("APAGAR"))) {
             return false;
         }
         return gestConex.addConexion(conexionServidor, chat);
@@ -139,6 +136,7 @@ public class Servidor {
             SocketAddress clientAddress = socket.getRemoteSocketAddress();
             System.out.println("Se ha conectado " + clientAddress);
             try {
+                us = (Usuario) in.readObject();
                 boolean salirChat, cerrarSesion = salirChat = !validarUsuario();
 
                 // Obtenemos el usuario y lo validamos
@@ -212,8 +210,7 @@ public class Servidor {
             return !chatInvalido;
         }
 
-        private boolean validarUsuario() throws IOException, ClassNotFoundException, ClassCastException {
-            us = (Usuario) in.readObject();
+        private boolean validarUsuario() {
             return servidor.confirmarConexion(us);
         }
 
@@ -292,6 +289,10 @@ public class Servidor {
             return false;
         }
 
+        public synchronized void removeConexionIfPresent(ConexionServidor conexion, String chat){
+
+        }
+
         private synchronized boolean validarAdministrador(Usuario user) {
             if (administradores.contains(user)) {
                 return true;
@@ -300,8 +301,13 @@ public class Servidor {
         }
 
         public synchronized boolean addConexion(ConexionServidor conexion, String chat){
-            if (chat == null) {
+            if (chat == null || conexion == null) {
                 return false;
+            }
+            for (Entry<String, Set<Servidor.ConexionServidor>> entry : chats.entrySet()) {
+                if (entry.getValue().contains(conexion)) {
+                    return false;
+                }
             }
             return chats.computeIfAbsent(chat, k -> new HashSet<>()).add(conexion);
         }

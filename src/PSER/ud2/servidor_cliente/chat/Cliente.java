@@ -8,28 +8,32 @@ import java.util.Scanner;
 
 public class Cliente {
     private Usuario us;
-    private Config conf;
 
-    public Cliente(Usuario us, Config conf) {
+    public Cliente(Usuario us) {
+        if (us == null || us.getConfig() == null) {
+            throw new IllegalArgumentException("El usuario y su configuración no pueden ser null");
+        }
         this.us = us;
-        this.conf = conf;
     }
 
     public Usuario getUs() {
         return us;
     }
 
-    public Config getConf() {
-        return conf;
+    public Config getConfig() {
+        return us.getConfig();
     }
 
+    public void setConfig(Config conf) {
+        us.setConfig(conf);
+    }
 
     public void conectar() throws IOException {
         String mensaje = "";
         Scanner sc = new Scanner(System.in);
         //System.out.println("Introduzca el servidor:");
         //servidor = sc.nextLine();
-        Socket socket = new Socket(conf.getDirecServer(), conf.getPuerto());
+        Socket socket = new Socket(getConfig().getDirecServer(), getConfig().getPuerto());
         ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream());
         ObjectInputStream in = new ObjectInputStream(socket.getInputStream());
         // INDICAMOS QUIENES SOMOS Y VERIFICAMOS CONEXIÓN...
@@ -38,7 +42,7 @@ public class Cliente {
         String strRecibido = in.readUTF();
         boolean ConexionRechazada = strRecibido.split(":")[0].equals("0");
         System.out.println(strRecibido.split(":")[1]);
-        while (!mensaje.equalsIgnoreCase(conf.getFin()) && !ConexionRechazada) {
+        while (!mensaje.equalsIgnoreCase(getConfig().getComand("FIN")) && !ConexionRechazada) {
             // ENVIAMOS ...
             System.out.print("Mensaje: ");
             mensaje = sc.nextLine();
@@ -75,7 +79,7 @@ public class Cliente {
         String password = sc.nextLine();
         password = password == "" ? null : password;
 
-        Cliente c = new Cliente(new Usuario(nombre, password), new Config());
+        Cliente c = new Cliente(new Usuario(nombre, password, new Config()));
 
         c.conectar();
         sc.close();

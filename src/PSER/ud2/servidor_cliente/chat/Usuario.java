@@ -6,14 +6,22 @@ import java.util.Map;
 import java.util.Map.Entry;
 
 public class Usuario implements Serializable, Comparable<Usuario> {
+    private Config conf;
     private String name;
     private Map<String, Integer> numInicios;
     private String password;
     
-    public Usuario(String name, String password) {
+    public Usuario(String name, String password, Config conf) {
+        if (name == null) {
+            throw new IllegalArgumentException("El nombre no puede ser null");
+        }
         this.name = name;
         this.password = password;
+        this.conf = conf;
         numInicios = new HashMap<>();
+    }
+    public Usuario(String name, String password){
+        this(name, password, null);
     }
     public Usuario(String name) {
         this(name, null);
@@ -35,6 +43,13 @@ public class Usuario implements Serializable, Comparable<Usuario> {
         }
     }
 
+    public Config getConfig() {
+        return conf;
+    }
+
+    public void setConfig(Config conf) {
+        this.conf = conf;
+    }
     public boolean setName(String name) {
         return setName(name, null);
     }

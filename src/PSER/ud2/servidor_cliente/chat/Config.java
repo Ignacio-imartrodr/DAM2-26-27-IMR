@@ -1,45 +1,77 @@
 package PSER.ud2.servidor_cliente.chat;
 
-public class Config {
-    private String apagar;
-    private String fin;
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+public class Config implements Serializable {
+    private final char INDICADOR;
+    private Map<String, String> comandos;
     private int puerto;
     private String direcServer;
 
     public Config() {
-        this.apagar = "shutdown";
-        this.fin = "salir";
-        this.puerto = 5000; // puerto Dinámico cualquiera
-        this.direcServer = "localhost";
+        this("shutdown", "salir", 5000 /*puerto Dinámico cualquiera*/, "localhost", '/');
+        
     }
 
-    public Config(String apagar, String fin, int puerto, String direcServer) {
-        this.apagar = apagar;
-        this.fin = fin;
+    public Config(String comandApagar, String comandFin, int puerto, String direcServer, char indicador) {
+        this.INDICADOR = indicador;
         this.puerto = puerto;
         this.direcServer = direcServer;
+        this.comandos = new HashMap<>(2);
+        if (!addComand(new Comando("APAGAR", comandApagar), new Comando("FIN", comandFin))) {
+            throw new IllegalArgumentException("Los valores de comando no pueden ser null");
+        }
     }
-    public void setApagar(String apagar) {
-        this.apagar = apagar;
+    
+    public boolean addComand(Comando... comandos) {
+        Map<String, String> copia = new HashMap<>(this.comandos);
+        boolean fullTransac = true;
+        for (Comando c : comandos) {
+            fullTransac = copia.computeIfAbsent(c.nombre(), k -> INDICADOR + c.firma()) == null;
+            if (!fullTransac) {
+                break;
+            }
+        }
+
+        if (fullTransac) {
+            this.comandos = copia;
+        }
+        return fullTransac;
     }
-    public void setFin(String fin) {
-        this.fin = fin;
+
+    public boolean setComand(Comando comando) {
+        if (comando.firma() == null) {
+            return false;
+        }
+        return comandos.replace(comando.nombre(), INDICADOR + comando.firma()) != null;
     }
+
+    public String getComand(String nombre) {
+        return comandos.get(nombre.toUpperCase());
+    }
+
+    public List<Comando> getComands(){
+        List<Comando> resultado = new ArrayList<>(comandos.size()); 
+        comandos.forEach((k,v) -> resultado.add(new Comando(k, v)));
+        return resultado;
+    }
+
     public void setPuerto(int puerto) {
         this.puerto = puerto;
     }
-    public String getApagar() {
-        return apagar;
-    }
-    public String getFin() {
-        return fin;
-    }
+
     public int getPuerto() {
         return puerto;
     }
+    
     public String getDirecServer() {
         return direcServer;
     }
+    
     public void setDirecServer(String direcServer) {
         this.direcServer = direcServer;
     }
