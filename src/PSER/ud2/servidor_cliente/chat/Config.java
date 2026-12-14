@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class Config implements Serializable {
@@ -37,7 +38,7 @@ public class Config implements Serializable {
             if (c == null || copia.containsKey(c.nombre())) {
                 return false;
             }
-            copia.put(c.nombre(), INDICADOR + c.firma());
+            copia.put(c.nombre(), INDICADOR + c.firma().toLowerCase(Locale.ROOT));
         }
 
         this.comandos = copia;
@@ -48,11 +49,12 @@ public class Config implements Serializable {
         if (comando == null || comando.firma() == null || comando.nombre() == null) {
             return false;
         }
-        return comandos.replace(comando.nombre().toUpperCase(), INDICADOR + comando.firma().toLowerCase()) != null;
+        return comandos.replace(comando.nombre().toUpperCase(Locale.ROOT),
+                INDICADOR + comando.firma().toLowerCase(Locale.ROOT)) != null;
     }
 
     public String getComand(String nombre) {
-        return comandos.get(nombre.toUpperCase());
+        return comandos.get(nombre.toUpperCase(Locale.ROOT));
     }
 
     public List<Comando> getComands(){

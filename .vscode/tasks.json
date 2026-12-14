@@ -127,7 +127,9 @@
                 "${workspaceFolder}\\bin",
                 "-cp",
                 "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat\\Comando.java",
                 "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat\\Config.java",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat\\MensajeProtocolo.java",
                 "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat\\Usuario.java",
                 "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat\\Servidor.java",
                 "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat\\Cliente.java"

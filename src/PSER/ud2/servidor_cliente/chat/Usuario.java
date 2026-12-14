@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Objects;
 
 public class Usuario implements Serializable, Comparable<Usuario> {
     private Config conf;
@@ -27,69 +28,55 @@ public class Usuario implements Serializable, Comparable<Usuario> {
         this(name, null);
     }
 
-    public String getName() {
-        synchronized(name){
-            return name;
-        }
+    public synchronized String getName() {
+        return name;
     }
     
-    public boolean setName(String name, String password) {
-        synchronized(name){
-            if (this.password == password || (password != null && this.password.equals(password))) {
-                this.name = name;
-                return true;
-            }
-            return false;
+    public synchronized boolean setName(String name, String password) {
+        if (name != null && Objects.equals(this.password, password)) {
+            this.name = name;
+            return true;
         }
+        return false;
     }
 
-    public Config getConfig() {
+    public synchronized Config getConfig() {
         return conf;
     }
 
-    public void setConfig(Config conf) {
+    public synchronized void setConfig(Config conf) {
         this.conf = conf;
     }
     public boolean setName(String name) {
         return setName(name, null);
     }
 
-    public int getNumIniciosServidor(String idServidor) {
-        synchronized(numInicios){
-            return numInicios.getOrDefault(idServidor, 0);
-        }
+    public synchronized int getNumIniciosServidor(String idServidor) {
+        return numInicios.getOrDefault(idServidor, 0);
     }
 
-    public int getNumIniciosTotales() {
-        synchronized(numInicios){
-            int inicios = 0;
-            for (Entry<String, Integer> entrada : numInicios.entrySet()) {
-                inicios += numInicios.getOrDefault(entrada.getKey(), 0);
-            }
-            return inicios;
+    public synchronized int getNumIniciosTotales() {
+        int inicios = 0;
+        for (Entry<String, Integer> entrada : numInicios.entrySet()) {
+            inicios += numInicios.getOrDefault(entrada.getKey(), 0);
         }
+        return inicios;
     }
     
-    public void addInicio(String idServidor) {
-        synchronized(numInicios){
-            numInicios.put(idServidor, numInicios.getOrDefault(idServidor, 0) + 1);
-        }
+    public synchronized void addInicio(String idServidor) {
+        numInicios.put(idServidor, numInicios.getOrDefault(idServidor, 0) + 1);
     }
 
-    public String getPassword() {
-        synchronized(password){
-            return password;
-        }
+    public synchronized String getPassword() {
+        return password;
     }
     
-    public boolean setPassword(String newPassword, String oldPassword) {
-        synchronized(password){
-            if (this.password == oldPassword || (oldPassword != null && this.password.equals(oldPassword))) {
-                this.password = newPassword;
-                return true;
-            }
-            return false;
+    public synchronized boolean setPassword(String newPassword, String oldPassword) {
+        if (Objects.equals(this.password, oldPassword)) {
+            this.password = newPassword;
+            return true;
         }
+        return false;
     }
 
     @Override
