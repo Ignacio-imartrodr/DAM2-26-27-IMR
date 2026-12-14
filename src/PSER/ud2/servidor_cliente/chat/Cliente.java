@@ -34,7 +34,7 @@ public class Cliente {
         conectar(new Scanner(System.in));
     }
 
-    private void conectar(Scanner consola) throws IOException {
+    private void conectar(Scanner sc) throws IOException {
         Config conf = getConfig();
         try (Socket socket = new Socket(conf.getDirecServer(), conf.getPuerto());
                 ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream());
@@ -58,16 +58,16 @@ public class Cliente {
                 switch (respuesta.tipo()) {
                     case ROOM_PROMPT:
                         System.out.println(respuesta.contenido());
-                        if (!consola.hasNextLine()) {
+                        if (!sc.hasNextLine()) {
                             return;
                         }
                         enviar(out, MensajeProtocolo.text(
-                                MensajeProtocolo.Tipo.JOIN_ROOM, consola.nextLine()));
+                                MensajeProtocolo.Tipo.JOIN_ROOM, sc.nextLine()));
                         break;
                     case ROOM_REJECTED:
                     case SERVER_NOTICE:
                     case ERROR:
-                        System.out.println(respuesta.contenido());
+                        System.err.println(respuesta.contenido());
                         break;
                     case ROOM_JOINED:
                         System.out.println(respuesta.contenido());
@@ -82,7 +82,7 @@ public class Cliente {
                 }
             }
 
-            escucharChat(socket, out, in, consola, conf);
+            escucharChat(socket, out, in, sc, conf);
         } catch (ClassNotFoundException e) {
             throw new IOException("El servidor envió un objeto no reconocido.", e);
         }

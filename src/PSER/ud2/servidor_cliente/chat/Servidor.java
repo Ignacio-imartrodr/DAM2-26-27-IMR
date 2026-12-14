@@ -248,11 +248,13 @@ public class Servidor {
                 String texto = mensaje.contenido();
                 if (texto.equals(servidor.conf.getComand("FIN"))) {
                     cerrarSesion();
+                    enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.SERVER_NOTICE,
+                                getUserName() + " salió del chat."));
                     return;
                 }
                 if (texto.equals(servidor.conf.getComand("APAGAR"))) {
                     if (servidor.apagar(this)) {
-                        enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.MESSAGE_ACK,
+                        enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.SERVER_NOTICE,
                                 "Servidor apagado; puedes terminar tu sesión."));
                     } else {
                         enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ERROR,

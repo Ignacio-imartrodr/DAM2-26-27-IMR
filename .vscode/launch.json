@@ -6,6 +6,20 @@
     "configurations": [
         {
             "type": "java",
+            "name": "Servidor",
+            "request": "launch",
+            "mainClass": "PSER.ud2.servidor_cliente.chat.Servidor",
+            "projectName": "DAM2-26-27-IMR_81cea406"
+        },
+        {
+            "type": "java",
+            "name": "Cliente",
+            "request": "launch",
+            "mainClass": "PSER.ud2.servidor_cliente.chat.Cliente",
+            "projectName": "DAM2-26-27-IMR_81cea406"
+        },
+        {
+            "type": "java",
             "name": "Sesiado - Servidor",
             "request": "launch",
             "mainClass": "PSER.ud2.servidor_cliente.sesiado.Servidor",
