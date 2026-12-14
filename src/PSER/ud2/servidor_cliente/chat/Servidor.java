@@ -50,13 +50,24 @@ public class Servidor {
     }
 
     public boolean enterChat(ConexionServidor conexionServidor, String chat){
-        if (chat.equals(conf.getComand("FIN")) || chat.equals(conf.getComand("APAGAR"))) {
+        if (conexionServidor == null || chat == null || chat.equals(conf.getComand("FIN")) || chat.equals(conf.getComand("APAGAR"))) {
             return false;
         }
-        return gestConex.addConexion(conexionServidor, chat);
+        return gestConex.enterChat(conexionServidor, chat);
     }
 
-    public boolean mandarMensajeChat(String chat, String msj, ConexionServidor conexionServidor){
+    public boolean salirChat(ConexionServidor conexionServidor, String chat){
+        if (conexionServidor == null || chat == null || chat.equals(conf.getComand("FIN")) || chat.equals(conf.getComand("APAGAR"))) {
+            return false;
+        }
+        return gestConex.leaveChatIfPresent(conexionServidor, chat);
+    }
+
+    public boolean cerrarSesion(ConexionServidor conexionServidor) {
+        return gestConex.cerrarSesion(conexionServidor);
+    } 
+
+    public boolean mandarMensajeChat(String chat, String msj, ConexionServidor conexionServidor) throws IOException {
         return gestConex.mandarMensajeChat(chat, msj, conexionServidor);
     }
     
@@ -117,6 +128,8 @@ public class Servidor {
         Socket socket;
         final ObjectOutputStream out;
         final ObjectInputStream in;
+        String comandApagar = "APAGAR";
+        String comandFin = "FIN";
         
         public ConexionServidor(int idUsuario, Socket socket, Servidor servidor) throws IOException {
             super(String.valueOf(idUsuario));
@@ -130,6 +143,10 @@ public class Servidor {
             String name = us == null ? null : us.getName();
             return name;
         }
+        
+        public Usuario getUser(){
+            return us;
+        }
 
         @Override
         public void run() {
@@ -138,23 +155,28 @@ public class Servidor {
             try {
                 us = (Usuario) in.readObject();
                 boolean salirChat, cerrarSesion = salirChat = !validarUsuario();
+                comandApagar = us.getConfig().getComand(comandApagar);
+                comandFin = us.getConfig().getComand(comandFin);
 
                 // Obtenemos el usuario y lo validamos
-                out.writeUTF( !cerrarSesion ? "1:Conexion establecida" : ("0:Conexion rechazada, usuario \"" + us.getName() + "\" ya está conectado"));
+                out.writeUTF( !cerrarSesion ? "1:Conexion establecida" : ("0:Conexion rechazada, usuario \"" + getUserName() + "\" ya está conectado"));
                 out.flush();
                 if (!cerrarSesion) {
                     us.addInicio(servidor.getId());
-                    salirChat = !pedirChat();
                 }
 
                 String str;
                 while (!cerrarSesion) {
+                    if (!servidor.isOff()) {
+                        cerrarSesion = salirChat = !pedirChat();
+                    }
                     while (!salirChat) {
                         str = in.readUTF();
                         servidor.mandarMensajeChat(chat, str, this);
-                        if (str.equals(servidor.getConfig().getFin()))
+                        if (str.equals(comandFin)) {
                             salirChat = true;
-                        else if (str.equalsIgnoreCase(servidor.getConfig().getApagar()) && !servidor.isOff()) {
+                            servidor.salirChat(this, chat);
+                        } else if (str.equalsIgnoreCase(comandApagar) && !servidor.isOff()) {
                             out.writeUTF(servidor.shutdown(us) ? "Servidor apagado" : "No tienes permiso para apagarlo");
                             out.flush();
                         } else {
@@ -162,11 +184,8 @@ public class Servidor {
                             System.out.println("****************************");
                         }
                     }
-                    if (!servidor.isOff()) {
-                        cerrarSesion = salirChat = !pedirChat();
-                    }
                 }
-
+                servidor.cerrarSesion(this);
                 out.writeObject(us);
                 out.flush();
             } catch (ClassNotFoundException | ClassCastException e) {
@@ -196,12 +215,12 @@ public class Servidor {
             //La conexión nunca va a ser repetida en un chat si el usuario ya se validó que no estaba conectado al servidor.
             
 
-            while (chatInvalido && (chat == null || !chat.equals(servidor.getConfig().getFin()) || !chat.equals(servidor.getConfig().getApagar()))) {
+            while (chatInvalido && (chat == null || !chat.equals(comandFin) || !chat.equals(comandApagar))) {
                 //Pedir otro chat hasta que elija uno valido o elija salir
                 out.writeUTF( chatInvalido ? ("0:Conexion rechazada, chat \"" + chat + "\" no válido") : "1:Entrada a \"" + chat + "\" establecida");
                 out.flush();
                 chat = in.readUTF();
-                if (chat.equals(servidor.getConfig().getFin()) || chat.equals(servidor.getConfig().getApagar()))
+                if (chat.equals(comandFin) || chat.equals(comandApagar))
                     chatInvalido = true;
                 else {
                     chatInvalido = !servidor.enterChat(this, chat);
@@ -213,6 +232,7 @@ public class Servidor {
         private boolean validarUsuario() {
             return servidor.confirmarConexion(us);
         }
+        
 
         @Override
         public int hashCode() {
@@ -250,6 +270,11 @@ public class Servidor {
                 return false;
             return true;
         }
+
+        public void mandarMsj(String msj) throws IOException{
+            out.writeUTF(msj);
+            out.flush();
+        }
     }
 
     private static class GestorConexiones {
@@ -267,7 +292,10 @@ public class Servidor {
             chats = new HashMap<>();
         }
         
-        public synchronized boolean mandarMensajeChat(String chat, String str, ConexionServidor conexionServidor) {
+        public boolean mandarMensajeChat(String chat, String msj, ConexionServidor conexionServidor) throws IOException {
+            if(chat == null || msj == null || conexionServidor == null) {
+                return false;
+            }
             Set<ConexionServidor> grupo = chats.get(chat);
             if (grupo == null || !grupo.contains(conexionServidor)) {
                 return false;
@@ -275,6 +303,7 @@ public class Servidor {
             for (ConexionServidor conex : grupo) {
                 if (!conex.equals(conexionServidor)) {
                     //TODO mandar el mensaje al resto
+                    conex.mandarMsj(conexionServidor.getUserName() + ": " + msj);
                 }
             }
 
@@ -282,15 +311,18 @@ public class Servidor {
         }
 
         public synchronized boolean confirmarConexion(Usuario user) {
-            if (usuarios.getOrDefault(user, false).equals(false)) {
+            if (user != null && user.getConfig() != null && usuarios.getOrDefault(user, false).equals(false)) {
                 usuarios.put(user, true);
                 return true;
             }
             return false;
         }
 
-        public synchronized void removeConexionIfPresent(ConexionServidor conexion, String chat){
-
+        public synchronized boolean leaveChatIfPresent(ConexionServidor conexion, String chat){
+            if (chat != null && conexion != null && chats.get(chat).remove(conexion)) {
+                return true;
+            }
+            return false;
         }
 
         private synchronized boolean validarAdministrador(Usuario user) {
@@ -300,7 +332,7 @@ public class Servidor {
             return false;
         }
 
-        public synchronized boolean addConexion(ConexionServidor conexion, String chat){
+        public synchronized boolean enterChat(ConexionServidor conexion, String chat){
             if (chat == null || conexion == null) {
                 return false;
             }
@@ -311,5 +343,19 @@ public class Servidor {
             }
             return chats.computeIfAbsent(chat, k -> new HashSet<>()).add(conexion);
         }
-    } 
+
+        public boolean cerrarSesion(ConexionServidor conexion) {
+            if (conexion == null || conexion.getUser() == null) {
+                return false;
+            }
+
+            for (Set<ConexionServidor> conexiones : chats.values()) {
+                if (conexiones.contains(conexion)) {
+                    return false;
+                }
+            }
+            
+            return usuarios.replace(conexion.getUser(), false) != null;
+        }
+    }
 }

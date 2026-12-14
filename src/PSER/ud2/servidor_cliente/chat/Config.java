@@ -28,26 +28,27 @@ public class Config implements Serializable {
     }
     
     public boolean addComand(Comando... comandos) {
-        Map<String, String> copia = new HashMap<>(this.comandos);
-        boolean fullTransac = true;
-        for (Comando c : comandos) {
-            fullTransac = copia.computeIfAbsent(c.nombre(), k -> INDICADOR + c.firma()) == null;
-            if (!fullTransac) {
-                break;
-            }
+        if (comandos == null) {
+            return false;
         }
 
-        if (fullTransac) {
-            this.comandos = copia;
+        Map<String, String> copia = new HashMap<>(this.comandos);
+        for (Comando c : comandos) {
+            if (c == null || copia.containsKey(c.nombre())) {
+                return false;
+            }
+            copia.put(c.nombre(), INDICADOR + c.firma());
         }
-        return fullTransac;
+
+        this.comandos = copia;
+        return true;
     }
 
     public boolean setComand(Comando comando) {
-        if (comando.firma() == null) {
+        if (comando == null || comando.firma() == null || comando.nombre() == null) {
             return false;
         }
-        return comandos.replace(comando.nombre(), INDICADOR + comando.firma()) != null;
+        return comandos.replace(comando.nombre().toUpperCase(), INDICADOR + comando.firma().toLowerCase()) != null;
     }
 
     public String getComand(String nombre) {
