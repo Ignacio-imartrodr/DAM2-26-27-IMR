@@ -1,5 +1,6 @@
-package PSER.ud2.servidor_cliente.chat;
+package PSER.ud2.servidor_cliente.chat_local_online;
 
+import java.io.IOException;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -12,22 +13,34 @@ public class Config implements Serializable {
     private Map<String, String> comandos;
     private int puerto;
     private String direcServer;
-
-    public Config() {
-        this("shutdown", "salir", 5000 /*puerto Dinámico cualquiera*/, "localhost", '/');
+    private String ip;
         
+    public Config(String ip) throws IOException {
+        this("shutdown", "salir", 5000 /*puerto Dinámico cualquiera*/, "localhost", '/', ip);
     }
 
-    public Config(String comandApagar, String comandFin, int puerto, String direcServer, char indicador) {
+    public Config(String comandApagar, String comandFin, int puerto, String direcServer, char indicador, String ip) {
+        if (ip == null) {
+            throw new IllegalArgumentException("La ip no puede ser null");
+        }
         this.INDICADOR = indicador;
         this.puerto = puerto;
         this.direcServer = direcServer;
+        this.ip = ip;
         this.comandos = new HashMap<>(2);
         if (!addComand(new Comando("APAGAR", comandApagar), new Comando("FIN", comandFin))) {
             throw new IllegalArgumentException("Los valores de comando no pueden ser null");
         }
     }
-    
+
+    public char getINDICADOR() {
+        return INDICADOR;
+    }
+
+    public String getIp() {
+        return ip;
+    }
+
     public boolean addComand(Comando... comandos) {
         if (comandos == null) {
             return false;

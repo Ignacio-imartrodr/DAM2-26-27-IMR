@@ -1,4 +1,4 @@
-package PSER.ud2.servidor_cliente.chat;
+package PSER.ud2.servidor_cliente.chat_offline;
 
 import java.io.IOException;
 import java.io.ObjectInputStream;
