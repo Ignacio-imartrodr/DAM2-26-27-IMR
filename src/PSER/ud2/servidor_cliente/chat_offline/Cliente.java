@@ -37,22 +37,22 @@ public class Cliente {
     private void conectar(Scanner sc) throws IOException {
         Config conf = getConfig();
         try (Socket socket = new Socket(conf.getDirecServer(), conf.getPuerto());
-                ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream());
-                ObjectInputStream in = crearEntrada(socket)) {
-            enviar(out, new MensajeProtocolo(MensajeProtocolo.Tipo.LOGIN, null,
-                    us.getName(), us.getPassword(), null));
+            ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream());
+            ObjectInputStream in = new ObjectInputStream(socket.getInputStream())) {
+            
+            enviar(out, new MensajeProtocolo(MensajeProtocolo.Tipo.LOGIN, null, us.getName(), us.getPassword(), null));
+
+            boolean unido = false;
 
             MensajeProtocolo respuesta = leer(in);
             if (respuesta.tipo() == MensajeProtocolo.Tipo.LOGIN_REJECTED) {
                 System.out.println(respuesta.contenido());
-                return;
+            } else if (respuesta.tipo() != MensajeProtocolo.Tipo.LOGIN_ACCEPTED) {
+                System.err.println("Respuesta de inicio de sesión inesperada, " + respuesta.tipo() + respuesta.contenido() == null ? "." : ": " + respuesta.contenido());
+            } else {
+                System.out.println(respuesta.contenido());
+                unido = true;
             }
-            if (respuesta.tipo() != MensajeProtocolo.Tipo.LOGIN_ACCEPTED) {
-                throw new IOException("Respuesta de inicio de sesión inesperada.");
-            }
-            System.out.println(respuesta.contenido());
-
-            boolean unido = false;
             while (!unido) {
                 respuesta = leer(in);
                 switch (respuesta.tipo()) {
@@ -86,10 +86,6 @@ public class Cliente {
         } catch (ClassNotFoundException e) {
             throw new IOException("El servidor envió un objeto no reconocido.", e);
         }
-    }
-
-    private ObjectInputStream crearEntrada(Socket socket) throws IOException {
-        return new ObjectInputStream(socket.getInputStream());
     }
 
     private void escucharChat(Socket socket, ObjectOutputStream out, ObjectInputStream in,

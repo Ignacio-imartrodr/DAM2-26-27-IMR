@@ -39,10 +39,10 @@ public class Cliente {
         boolean conexionRechazada = true;
 
         MensajeProtocolo msjRecibido = MensajeProtocolo.leer(in);
-        if (msjRecibido.tipo().equals(MensajeProtocolo.Tipo.LOGIN_ACCEPTED)) {
+        if (msjRecibido.tipo() == MensajeProtocolo.Tipo.LOGIN_ACCEPTED) {
             System.out.println(msjRecibido.contenido() == null ? "Conexión establecida" : msjRecibido.contenido());
             conexionRechazada = false;
-        } else if (msjRecibido.tipo().equals(MensajeProtocolo.Tipo.LOGIN_REJECTED)) {
+        } else if (msjRecibido.tipo() == MensajeProtocolo.Tipo.LOGIN_REJECTED) {
             System.out.println(msjRecibido.contenido() == null ? "Conexión rechazada por motivo desconocido" : msjRecibido.contenido());
         } else {
             System.out.println("Mensaje de tipo inesperado" + (msjRecibido.contenido() == null ? "" : (": " + msjRecibido.contenido())));
@@ -56,9 +56,9 @@ public class Cliente {
             MensajeProtocolo.enviar(out, MensajeProtocolo.text(MensajeProtocolo.Tipo.MESSAGE, mensaje));
             // RECIBIMOS ...
             msjRecibido = MensajeProtocolo.leer(in);
-            if (msjRecibido.tipo().equals(MensajeProtocolo.Tipo.MESSAGE_ACK)) {
+            if (msjRecibido.tipo() == MensajeProtocolo.Tipo.MESSAGE_ACK) {
                 System.out.println(msjRecibido.contenido() == null ? "" : msjRecibido.contenido());
-            } else if (msjRecibido.tipo().equals(MensajeProtocolo.Tipo.LOGIN_REJECTED)) {
+            } else if (msjRecibido.tipo() == MensajeProtocolo.Tipo.LOGIN_REJECTED) {
                 System.out.println(msjRecibido.contenido() == null ? "Conexión rechazada por motivo desconocido" : msjRecibido.contenido());
                 conexionRechazada = true;
             } else {
@@ -68,7 +68,7 @@ public class Cliente {
         }
         
         msjRecibido = MensajeProtocolo.leer(in);
-        if (msjRecibido.tipo().equals(MensajeProtocolo.Tipo.SESSION_CLOSED)) {
+        if (msjRecibido.tipo() == MensajeProtocolo.Tipo.SESSION_CLOSED) {
             //El constructor de MensajeProtocolo verifica que contega un usuario
             if (msjRecibido.usuario().equals(us)) {
                 us = msjRecibido.usuario();

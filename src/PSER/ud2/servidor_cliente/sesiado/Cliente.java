@@ -27,14 +27,12 @@ public class Cliente {
     public void conectar() throws IOException, ClassNotFoundException {
         //TODO revisar implementación MensajeProtocolo
         Scanner sc = new Scanner(System.in);
-        //System.out.println("Introduzca el servidor:");
-        //servidor = sc.nextLine();
         Socket socket = new Socket(conf.getDirecServer(), conf.getPuerto());
         ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream());
         ObjectInputStream in = new ObjectInputStream(socket.getInputStream());
+
         // INDICAMOS QUIENES SOMOS Y VERIFICAMOS CONEXIÓN...
-        out.writeObject(new MensajeProtocolo(MensajeProtocolo.Tipo.LOGIN, null, us));
-        out.flush();
+        MensajeProtocolo.enviar(out, new MensajeProtocolo(MensajeProtocolo.Tipo.LOGIN, null, us));
 
         boolean conexionRechazada = true;
 
