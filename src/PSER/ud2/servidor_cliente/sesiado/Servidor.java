@@ -13,6 +13,8 @@ import java.util.Objects;
 import java.util.Set;
 
 public class Servidor {
+    private final static String COMAND_APAGAR = "APAGAR";
+    private final static String COMAND_FIN = "FIN";
     private String id;
     private Config conf;
     private GestorConexiones gestConex;
@@ -114,45 +116,59 @@ public class Servidor {
 
         @Override
         public void run() {
-            //TODO implementar MensajeProtocolo y Comandos
+            //TODO implementar Comandos
             SocketAddress clientAddress = socket.getRemoteSocketAddress();
             System.out.println("Se ha conectado " + clientAddress);
             try (ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream());
                 ObjectInputStream in = new ObjectInputStream(socket.getInputStream());) {
-                boolean salir;
+                boolean salir = true;
+                MensajeProtocolo msjRecibido;
                 // Obtenemos el usuario y lo validamos
-                us = (Usuario) in.readObject();
-                salir = !servidor.confirmarConexion(us);
-                out.writeUTF(salir ? ("0:Conexion rechazada, usuario \"" + us.getName() + "\"ya está conectado") : "1:Conexion establecida");
-                out.flush();
+                msjRecibido = MensajeProtocolo.leer(in);
+                if (msjRecibido.tipo().equals(MensajeProtocolo.Tipo.LOGIN)) {
+                    if (servidor.confirmarConexion(msjRecibido.usuario())) {
+                        MensajeProtocolo.enviar(out, MensajeProtocolo.text(MensajeProtocolo.Tipo.LOGIN_ACCEPTED, "Usuario validado"));
+                        us = msjRecibido.usuario();
+                        salir = false;
+                    } else {
+                        MensajeProtocolo.enviar(out, MensajeProtocolo.text(MensajeProtocolo.Tipo.LOGIN_REJECTED, "Usuario no válido o ya conectado"));
+                    }
+                } else {
+                    MensajeProtocolo.enviar(out, MensajeProtocolo.text(MensajeProtocolo.Tipo.ERROR, "El mensaje recibido se esperaba de tipo LOGIN, no " + msjRecibido.tipo()));
+                }
                 if (!salir) {
                     us.addInicio(servidor.getId());
                 }
                 while (!salir) {
-                    String str = in.readUTF();
-                    out.writeUTF(str);
-                    out.flush();
-                    if (str.equalsIgnoreCase(servidor.getConfig().getFin()))
+                    msjRecibido = MensajeProtocolo.leer(in);
+                    if (msjRecibido.contenido().equals(servidor.getConfig().getComand(COMAND_FIN)))
                         salir = true;
-                    else if (str.equalsIgnoreCase(servidor.getConfig().getApagar()) && !servidor.isOff()) {
+                    else if (msjRecibido.contenido().equals(servidor.getConfig().getComand(COMAND_APAGAR)) && !servidor.isOff()) {
+                        servidor.shutdown(us);
                     } else {
-                        System.out.println("Para cliente: " + us.getName());
-                        System.out.println("Servidor retransmite: " + str);
+                        MensajeProtocolo.enviar(out, MensajeProtocolo.text(MensajeProtocolo.Tipo.MESSAGE_ACK, msjRecibido.contenido()));
+                        System.out.println("Para cliente, " + us.getName() + ": " + msjRecibido.contenido());
                         System.out.println("****************************");
                     }
                 }
-                out.writeObject(us);
-                
-                out.flush();
-            } catch (ClassNotFoundException | ClassCastException e) {
-                System.err.println("Objeto no reconocido, se esperaba el Usuario del cliente");
+                MensajeProtocolo.enviar(out, new MensajeProtocolo(MensajeProtocolo.Tipo.SESSION_CLOSED, "Sesión cerrada, aquí el usuario actualizado", us));
+            } catch (ClassNotFoundException | ClassCastException | IOException e) {
+                System.err.println("Mensaje no reconocido, se esperaba un objeto de la clase MensajeProtocolo");
+                try (ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream())){
+                    MensajeProtocolo.enviar(out, MensajeProtocolo.text(MensajeProtocolo.Tipo.ERROR, "Mensaje no reconocido, se esperaba un objeto de la clase MensajeProtocolo. Error: " + e.getMessage()));
+                } catch (IOException io){
+                    System.err.println("Error");
+                    io.printStackTrace();
+                }
             } catch (Exception e) {
+                System.err.println("Error");
                 e.printStackTrace();
             } finally {
                 try {
                     socket.close();
                     System.out.println("Se ha desconectado " + clientAddress);
                 } catch (IOException e) {
+                    System.err.println("Error");
                     e.printStackTrace();
                 }
             }

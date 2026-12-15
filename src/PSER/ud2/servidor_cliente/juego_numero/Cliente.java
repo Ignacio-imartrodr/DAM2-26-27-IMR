@@ -25,7 +25,7 @@ public class Cliente {
 
 
     public void conectar() throws IOException, ClassNotFoundException {
-        //TODO implementar MensajeProtocolo
+        //TODO revisar implementación MensajeProtocolo
         Scanner sc = new Scanner(System.in);
         //System.out.println("Introduzca el servidor:");
         //servidor = sc.nextLine();
@@ -33,12 +33,12 @@ public class Cliente {
         ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream());
         ObjectInputStream in = new ObjectInputStream(socket.getInputStream());
         // INDICAMOS QUIENES SOMOS Y VERIFICAMOS CONEXIÓN...
-        out.writeObject(new MensajeProtocolo(MensajeProtocolo.Tipo.LOGIN, null, null, us));
+        out.writeObject(new MensajeProtocolo(MensajeProtocolo.Tipo.LOGIN, null, us));
         out.flush();
 
         boolean conexionRechazada = true;
 
-        MensajeProtocolo msjRecibido = leer(in);
+        MensajeProtocolo msjRecibido = MensajeProtocolo.leer(in);
         if (msjRecibido.tipo().equals(MensajeProtocolo.Tipo.LOGIN_ACCEPTED)) {
             System.out.println(msjRecibido.contenido() == null ? "Conexión establecida" : msjRecibido.contenido());
             conexionRechazada = false;
@@ -53,9 +53,9 @@ public class Cliente {
             // ENVIAMOS ...
             System.out.print("Mensaje: ");
             mensaje = sc.nextLine();
-            enviar(out, MensajeProtocolo.text(MensajeProtocolo.Tipo.MESSAGE, mensaje));
+            MensajeProtocolo.enviar(out, MensajeProtocolo.text(MensajeProtocolo.Tipo.MESSAGE, mensaje));
             // RECIBIMOS ...
-            msjRecibido = leer(in);
+            msjRecibido = MensajeProtocolo.leer(in);
             if (msjRecibido.tipo().equals(MensajeProtocolo.Tipo.MESSAGE_ACK)) {
                 System.out.println(msjRecibido.contenido() == null ? "" : msjRecibido.contenido());
             } else if (msjRecibido.tipo().equals(MensajeProtocolo.Tipo.LOGIN_REJECTED)) {
@@ -67,12 +67,13 @@ public class Cliente {
             System.out.println("**************************************");
         }
         
-        msjRecibido = leer(in);
+        msjRecibido = MensajeProtocolo.leer(in);
         if (msjRecibido.tipo().equals(MensajeProtocolo.Tipo.SESSION_CLOSED)) {
-            if (msjRecibido.usuario() != null) {
+            //El constructor de MensajeProtocolo verifica que contega un usuario
+            if (msjRecibido.usuario().equals(us)) {
                 us = msjRecibido.usuario();
             } else {
-                System.err.println("Error con el mensaje de cierre de sesión, usuario no incluido");
+                System.err.println("Error con el mensaje de cierre de sesión, usuario no coincide con el esperado");
             }
         } else {
             System.out.println("Mensaje de tipo inesperado, " + msjRecibido.tipo() + (msjRecibido.contenido() == null ? "" : (": " + msjRecibido.contenido())));
@@ -80,20 +81,6 @@ public class Cliente {
 
         sc.close();
         socket.close();
-    }
-
-    private static MensajeProtocolo leer(ObjectInputStream in) throws IOException, ClassNotFoundException {
-        Object recibido = in.readObject();
-        if (!(recibido instanceof MensajeProtocolo mensaje)) {
-            throw new IOException("Tipo de mensaje de protocolo no válido.");
-        }
-        return mensaje;
-    }
-
-    private static void enviar(ObjectOutputStream out, MensajeProtocolo mensaje) throws IOException {
-        out.writeObject(mensaje);
-        out.flush();
-        out.reset();
     }
     
     public static void main(String[] args) throws IOException {
