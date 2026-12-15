@@ -114,6 +114,7 @@ public class Servidor {
 
         @Override
         public void run() {
+            //TODO implementar MensajeProtocolo y Comandos
             SocketAddress clientAddress = socket.getRemoteSocketAddress();
             System.out.println("Se ha conectado " + clientAddress);
             try (ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream());

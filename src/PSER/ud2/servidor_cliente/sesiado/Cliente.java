@@ -25,7 +25,7 @@ public class Cliente {
 
 
     public void conectar() throws IOException {
-        String mensaje = "";
+        MensajeProtocolo mensaje;//TODO implementar MensajeProtocolo
         Scanner sc = new Scanner(System.in);
         //System.out.println("Introduzca el servidor:");
         //servidor = sc.nextLine();

@@ -7,6 +7,7 @@ public class Config {
     private String direcServer;
 
     public Config() {
+        //TODO implementar Comandos
         this.apagar = "shutdown";
         this.fin = "fin";
         this.puerto = 7; // puerto Echo
