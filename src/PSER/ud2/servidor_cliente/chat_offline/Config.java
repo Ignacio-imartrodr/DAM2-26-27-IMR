@@ -14,20 +14,23 @@ public class Config implements Serializable {
     private String direcServer;
 
     public Config() {
-        this("shutdown", "salir", 5000 /*puerto Dinámico cualquiera*/, "localhost", '/');
-        
+        this(5000 /* puerto Dinámico cualquiera */, "localhost");
     }
 
-    public Config(String comandApagar, String comandFin, int puerto, String direcServer, char indicador) {
+    public Config(int puerto, String direcServer) {
+        this("shutdown", "salir", "crear", puerto /* puerto Dinámico cualquiera */, direcServer, '/');
+    }
+
+    public Config(String comandApagar, String comandFin, String comandCrear, int puerto, String direcServer, char indicador) {
         this.INDICADOR = indicador;
         this.puerto = puerto;
         this.direcServer = direcServer;
         this.comandos = new HashMap<>(2);
-        if (!addComand(new Comando("APAGAR", comandApagar), new Comando("FIN", comandFin))) {
+        if (!addComand(new Comando("APAGAR", comandApagar), new Comando("FIN", comandFin), new Comando("CREAR", comandCrear))) {
             throw new IllegalArgumentException("Los valores de comando no pueden ser null");
         }
     }
-    
+
     public boolean addComand(Comando... comandos) {
         if (comandos == null) {
             return false;
@@ -57,9 +60,9 @@ public class Config implements Serializable {
         return comandos.get(nombre.toUpperCase(Locale.ROOT));
     }
 
-    public List<Comando> getComands(){
-        List<Comando> resultado = new ArrayList<>(comandos.size()); 
-        comandos.forEach((k,v) -> resultado.add(new Comando(k, v)));
+    public List<Comando> getComands() {
+        List<Comando> resultado = new ArrayList<>(comandos.size());
+        comandos.forEach((k, v) -> resultado.add(new Comando(k, v)));
         return resultado;
     }
 
@@ -70,11 +73,11 @@ public class Config implements Serializable {
     public int getPuerto() {
         return puerto;
     }
-    
+
     public String getDirecServer() {
         return direcServer;
     }
-    
+
     public void setDirecServer(String direcServer) {
         this.direcServer = direcServer;
     }

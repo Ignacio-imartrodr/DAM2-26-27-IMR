@@ -1,6 +1,5 @@
 package PSER.ud2.servidor_cliente.chat_local_online;
 
-import java.io.IOException;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -13,32 +12,23 @@ public class Config implements Serializable {
     private Map<String, String> comandos;
     private int puerto;
     private String direcServer;
-    private String ip;
-        
-    public Config(String ip) throws IOException {
-        this("shutdown", "salir", 5000 /*puerto Dinámico cualquiera*/, "localhost", '/', ip);
+
+    public Config() {
+        this(5000 /* puerto Dinámico cualquiera */, "localhost");
     }
 
-    public Config(String comandApagar, String comandFin, int puerto, String direcServer, char indicador, String ip) {
-        if (ip == null) {
-            throw new IllegalArgumentException("La ip no puede ser null");
-        }
+    public Config(int puerto, String direcServer) {
+        this("shutdown", "salir", puerto /* puerto Dinámico cualquiera */, direcServer, '/');
+    }
+
+    public Config(String comandApagar, String comandFin, int puerto, String direcServer, char indicador) {
         this.INDICADOR = indicador;
         this.puerto = puerto;
         this.direcServer = direcServer;
-        this.ip = ip;
         this.comandos = new HashMap<>(2);
         if (!addComand(new Comando("APAGAR", comandApagar), new Comando("FIN", comandFin))) {
             throw new IllegalArgumentException("Los valores de comando no pueden ser null");
         }
-    }
-
-    public char getINDICADOR() {
-        return INDICADOR;
-    }
-
-    public String getIp() {
-        return ip;
     }
 
     public boolean addComand(Comando... comandos) {
@@ -70,9 +60,9 @@ public class Config implements Serializable {
         return comandos.get(nombre.toUpperCase(Locale.ROOT));
     }
 
-    public List<Comando> getComands(){
-        List<Comando> resultado = new ArrayList<>(comandos.size()); 
-        comandos.forEach((k,v) -> resultado.add(new Comando(k, v)));
+    public List<Comando> getComands() {
+        List<Comando> resultado = new ArrayList<>(comandos.size());
+        comandos.forEach((k, v) -> resultado.add(new Comando(k, v)));
         return resultado;
     }
 
@@ -83,11 +73,11 @@ public class Config implements Serializable {
     public int getPuerto() {
         return puerto;
     }
-    
+
     public String getDirecServer() {
         return direcServer;
     }
-    
+
     public void setDirecServer(String direcServer) {
         this.direcServer = direcServer;
     }

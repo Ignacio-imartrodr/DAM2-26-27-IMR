@@ -6,6 +6,36 @@
     "configurations": [
         {
             "type": "java",
+            "name": "Cliente",
+            "request": "launch",
+            "mainClass": "PSER.ud2.servidor_cliente.chat_offline.Cliente",
+            "projectName": "DAM2-26-27-IMR_81cea406"
+        },
+        {
+            "type": "java",
+            "name": "Servidor",
+            "request": "launch",
+            "mainClass": "PSER.ud2.servidor_cliente.chat_offline.Servidor",
+            "projectName": "DAM2-26-27-IMR_81cea406"
+        },
+        {
+            "type": "java",
+            "name": "Cliente",
+            "request": "launch",
+            "mainClass": "PSER.ud2.servidor_cliente.chat_local_online.Cliente",
+            "projectName": "DAM2-26-27-IMR_81cea406",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Servidor",
+            "request": "launch",
+            "mainClass": "PSER.ud2.servidor_cliente.chat_local_online.Servidor",
+            "projectName": "DAM2-26-27-IMR_81cea406",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
             "name": "Servidor",
             "request": "launch",
             "mainClass": "PSER.ud2.servidor_cliente.chat.Servidor",

@@ -4,12 +4,14 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
-import java.net.HttpURLConnection;
-import java.net.Proxy;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketAddress;
-import java.net.URI;
+import java.net.SocketException;
+import java.util.Enumeration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -28,38 +30,7 @@ public class Servidor {
     private volatile ServerSocket serverSocket;
     private int siguienteConexion;
 
-    //Proxy settings
-    final String proxyHost = "192.168.0.11";
-    final int proxyPort = 3128;
-    String proxyUser = "imartrodr";
-    final String URL_AULA = "https://centros.edu.xunta.gal/ieschanmonte/aulavirtual/";
-    final String URL_GOOGLE =  "https://www.google.com/search?q=a&rlz=1C1GCEA_enES1232ES1232&oq=a&gs_lcrp=EgZjaHJvbWUqBggAEEUYOzIGCAAQRRg7MgYIARBFGDwyBggCEEUYPDIGCAMQRRg8MgYIBBBFGDwyBggFEEUYPDIGCAYQRRg8MgYIBxAFGEDSAQgxMTQxajBqN6gCALACAA&sourceid=chrome&source=chrome.ob&ie=UTF-8";
-    Proxy proxy  = new Proxy(Proxy.Type.HTTP, new java.net.InetSocketAddress(proxyHost, proxyPort));
-    private Boolean nivelPasarela = proxySetting();
-
-    private Boolean proxySetting() throws IOException {
-        if (validarConex(URL_GOOGLE)) {
-            nivelPasarela = true;
-        } else if (validarConex(URL_AULA)) {
-            nivelPasarela = false;
-        } else {
-            nivelPasarela = null;
-        }
-        return nivelPasarela;
-    }
-
-    private boolean validarConex(String url) throws IOException {
-        HttpURLConnection conn = (HttpURLConnection) URI.create(url).toURL().openConnection(proxy);
-        conn.setConnectTimeout(500);
-        conn.setRequestMethod("HEAD");
-        int codigo = conn.getResponseCode();
-        return (codigo == 200 || codigo == 302);
-    }
-
     public Servidor(Config conf, String id, Set<Usuario> administradores) throws IOException {
-        if (nivelPasarela == null) {
-            throw new IllegalAccessError("No tienes aceso por la pasarela");
-        }
         this.conf = Objects.requireNonNull(conf, "La configuración no puede ser null");
         this.id = id == null ? Objects.toIdentityString(this) : id;
         this.gestConex = new GestorConexiones(administradores, conf);
@@ -99,7 +70,8 @@ public class Servidor {
     }
 
     private void funcionamiento() {
-        System.out.println("Servidor encendido en el puerto " + conf.getPuerto());
+        System.out.println("Servidor escuchando en todas las interfaces, puerto " + conf.getPuerto());
+        mostrarDireccionesLocales();
         while (!off) {
             try {
                 Socket socket = serverSocket.accept();
@@ -120,6 +92,28 @@ public class Servidor {
             }
         }
         System.out.println("Servidor apagado; las sesiones activas pueden terminar.");
+    }
+
+    private void mostrarDireccionesLocales() {
+        try {
+            Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+            while (interfaces.hasMoreElements()) {
+                NetworkInterface networkInterface = interfaces.nextElement();
+                if (!networkInterface.isUp() || networkInterface.isLoopback()) {
+                    continue;
+                }
+                for (Enumeration<InetAddress> addresses = networkInterface.getInetAddresses();
+                        addresses.hasMoreElements();) {
+                    InetAddress address = addresses.nextElement();
+                    if (address instanceof Inet4Address) {
+                        System.out.println("IP LAN (" + networkInterface.getDisplayName() + "): "
+                                + address.getHostAddress());
+                    }
+                }
+            }
+        } catch (SocketException e) {
+            System.err.println("No se pudieron consultar las IP locales: " + e.getMessage());
+        }
     }
 
     private boolean apagar(ConexionServidor solicitante) {
@@ -162,8 +156,12 @@ public class Servidor {
     }
 
     public static void main(String[] args) throws IOException {
+        if (args.length > 1) {
+            throw new IllegalArgumentException("Uso: Servidor [puerto]");
+        }
+        int puerto = args.length == 0 ? 5000 : Integer.parseInt(args[0]);
         Usuario admin = new Usuario("admin", "qwertY");
-        Servidor servidor = new Servidor(new Config("192.168.56.1"), admin);
+        Servidor servidor = new Servidor(new Config(puerto, "localhost"), admin);
         servidor.turnOn(admin);
     }
 
@@ -192,23 +190,33 @@ public class Servidor {
                 out.flush();
                 in = new ObjectInputStream(socketCerrable.getInputStream());
 
-                MensajeProtocolo login = leerMensaje();
-                if (login.tipo() != MensajeProtocolo.Tipo.LOGIN) {
-                    enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.LOGIN_REJECTED,
-                            "Se esperaba un mensaje de inicio de sesión."));
-                    return;
-                }
+                while (!cerrada.get()) {
+                    if (servidor.isOff()) {
+                        enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.SERVER_SHUTDOWN,
+                                "El servidor está apagado."));
+                        return;
+                    }
 
-                String errorLogin = servidor.iniciarSesion(
-                        this, login.nombreUsuario(), login.password());
-                if (errorLogin != null) {
-                    enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.LOGIN_REJECTED, errorLogin));
-                    return;
-                }
+                    MensajeProtocolo login = MensajeProtocolo.leer(in);
+                    if (login.tipo() != MensajeProtocolo.Tipo.LOGIN) {
+                        enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.LOGIN_REJECTED,
+                                "Se esperaba un mensaje de inicio de sesión."));
+                        continue;
+                    }
 
-                enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.LOGIN_ACCEPTED,
-                        "Conexión establecida."));
-                atenderCliente();
+                    String errorLogin = servidor.iniciarSesion(
+                            this, login.nombreUsuario(), login.password());
+                    if (errorLogin != null) {
+                        enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.LOGIN_REJECTED, errorLogin));
+                        continue;
+                    }
+
+                    enviar(new MensajeProtocolo(MensajeProtocolo.Tipo.LOGIN_ACCEPTED,
+                            "Conexión establecida.", null, null, usuario));
+                    if (atenderCliente()) {
+                        return;
+                    }
+                }
             } catch (EOFException e) {
                 System.out.println("El cliente cerró la conexión.");
             } catch (ClassNotFoundException | ClassCastException e) {
@@ -218,7 +226,8 @@ public class Servidor {
                     System.err.println("Error en la conexión con " + direccionCliente + ": " + e.getMessage());
                 }
             } finally {
-                cerrarSesion();
+                cerrada.set(true);
+                servidor.gestConex.cerrarSesion(this);
                 try {
                     socket.close();
                 } catch (IOException e) {
@@ -228,11 +237,14 @@ public class Servidor {
             }
         }
 
-        private void atenderCliente() throws IOException, ClassNotFoundException {
+        private boolean atenderCliente() throws IOException, ClassNotFoundException {
             while (!cerrada.get()) {
-                enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ROOM_PROMPT,
-                        "¿A qué chat quieres unirte?"));
-                MensajeProtocolo seleccion = leerMensaje();
+                String pregunta = servidor.isOff()
+                        ? "El servidor está apagado. Escribe "
+                                + servidor.conf.getComand("FIN") + " para cerrar sesión."
+                        : "¿A qué chat quieres unirte?";
+                enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ROOM_PROMPT, pregunta));
+                MensajeProtocolo seleccion = MensajeProtocolo.leer(in);
                 if (seleccion.tipo() != MensajeProtocolo.Tipo.JOIN_ROOM) {
                     enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ERROR,
                             "Se esperaba el nombre del chat."));
@@ -246,12 +258,22 @@ public class Servidor {
                     continue;
                 }
                 if (chat.equals(servidor.conf.getComand("FIN"))) {
-                    cerrarSesion();
-                    return;
+                    Usuario perfil = servidor.gestConex.cerrarSesion(this);
+                    usuario = null;
+                    if (servidor.isOff()) {
+                        enviar(new MensajeProtocolo(MensajeProtocolo.Tipo.SERVER_SHUTDOWN,
+                                "Sesión cerrada; el servidor está apagado.", null, null, perfil));
+                        cerrada.set(true);
+                        return true;
+                    }
+                    enviar(new MensajeProtocolo(MensajeProtocolo.Tipo.SESSION_CLOSED,
+                            "Sesión cerrada. Puedes iniciar sesión con otra cuenta.",
+                            null, null, perfil));
+                    return false;
                 }
                 if (chat.equals(servidor.conf.getComand("APAGAR"))) {
                     if (servidor.apagar(this)) {
-                        return;
+                        continue;
                     }
                     enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ROOM_REJECTED,
                             "Solo un administrador puede apagar el servidor."));
@@ -266,13 +288,13 @@ public class Servidor {
                 enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ROOM_JOINED,
                         "Has entrado en \"" + chat + "\"."));
                 atenderChat();
-                return;
             }
+            return true;
         }
 
         private void atenderChat() throws IOException, ClassNotFoundException {
             while (!cerrada.get()) {
-                MensajeProtocolo mensaje = leerMensaje();
+                MensajeProtocolo mensaje = MensajeProtocolo.leer(in);
                 if (mensaje.tipo() != MensajeProtocolo.Tipo.CHAT_TEXT || mensaje.contenido() == null) {
                     enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ERROR,
                             "Se esperaba un mensaje de chat."));
@@ -281,9 +303,16 @@ public class Servidor {
 
                 String texto = mensaje.contenido();
                 if (texto.equals(servidor.conf.getComand("FIN"))) {
-                    cerrarSesion();
-                    enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.SERVER_NOTICE,
-                                getUserName() + " salió del chat."));
+                    for (ConexionServidor miembro : servidor.gestConex.salirChat(this)) {
+                        try {
+                            miembro.enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.SERVER_NOTICE,
+                                    getUserName() + " salió del chat."));
+                        } catch (IOException e) {
+                            miembro.abortar();
+                        }
+                    }
+                    enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ROOM_LEFT,
+                            "Has salido del chat."));
                     return;
                 }
                 if (texto.equals(servidor.conf.getComand("APAGAR"))) {
@@ -303,24 +332,8 @@ public class Servidor {
             }
         }
 
-        private MensajeProtocolo leerMensaje() throws IOException, ClassNotFoundException {
-            Object recibido = in.readObject();
-            if (!(recibido instanceof MensajeProtocolo mensaje)) {
-                throw new IOException("Tipo de mensaje de protocolo no válido.");
-            }
-            return mensaje;
-        }
-
         private void enviar(MensajeProtocolo mensaje) throws IOException {
-            ObjectOutputStream flujo = out;
-            if (flujo == null) {
-                throw new IOException("La conexión todavía no tiene un flujo de salida.");
-            }
-            synchronized (flujo) {
-                flujo.writeObject(mensaje);
-                flujo.flush();
-                flujo.reset();
-            }
+            MensajeProtocolo.enviar(out, mensaje);
         }
 
         private String getUserName() {
@@ -338,7 +351,7 @@ public class Servidor {
             Usuario perfil = servidor.gestConex.cerrarSesion(this);
             try {
                 enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.SERVER_NOTICE, aviso));
-                enviar(new MensajeProtocolo(MensajeProtocolo.Tipo.SESSION_CLOSED,
+                enviar(new MensajeProtocolo(MensajeProtocolo.Tipo.SERVER_SHUTDOWN,
                         "Sesión cerrada porque el servidor se está apagando.",
                         null, null, perfil));
             } catch (IOException e) {
@@ -348,21 +361,6 @@ public class Servidor {
                     socket.close();
                 } catch (IOException e) {
                     System.err.println("No se pudo cerrar la conexión: " + e.getMessage());
-                }
-            }
-        }
-
-        private void cerrarSesion() {
-            if (!cerrada.compareAndSet(false, true)) {
-                return;
-            }
-            Usuario perfil = servidor.gestConex.cerrarSesion(this);
-            if (perfil != null) {
-                try {
-                    enviar(new MensajeProtocolo(MensajeProtocolo.Tipo.SESSION_CLOSED,
-                            "Sesión cerrada.", null, null, perfil));
-                } catch (IOException e) {
-                    System.err.println("No se pudo enviar la confirmación de cierre: " + e.getMessage());
                 }
             }
         }
@@ -451,6 +449,25 @@ public class Servidor {
             chats.computeIfAbsent(clave, key -> new HashSet<>()).add(conexion);
             conexion.chatKey = clave;
             return true;
+        }
+
+        private List<ConexionServidor> salirChat(ConexionServidor conexion) {
+            synchronized (this) {
+                if (conexion == null || conexion.chatKey == null) {
+                    return List.of();
+                }
+                Set<ConexionServidor> miembros = chats.get(conexion.chatKey);
+                if (miembros == null || !miembros.remove(conexion)) {
+                    conexion.chatKey = null;
+                    return List.of();
+                }
+                List<ConexionServidor> restantes = new ArrayList<>(miembros);
+                if (miembros.isEmpty()) {
+                    chats.remove(conexion.chatKey);
+                }
+                conexion.chatKey = null;
+                return restantes;
+            }
         }
 
         private void difundir(ConexionServidor emisor, String texto) {

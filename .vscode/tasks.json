@@ -119,7 +119,7 @@
             "problemMatcher": []
         },
         {
-            "label": "Chat: compilar",
+            "label": "Chat offline: compilar",
             "type": "process",
             "command": "javac",
             "args": [
@@ -127,12 +127,12 @@
                 "${workspaceFolder}\\bin",
                 "-cp",
                 "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
-                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat\\Comando.java",
-                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat\\Config.java",
-                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat\\MensajeProtocolo.java",
-                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat\\Usuario.java",
-                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat\\Servidor.java",
-                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat\\Cliente.java"
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat_offline\\Comando.java",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat_offline\\Config.java",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat_offline\\MensajeProtocolo.java",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat_offline\\Usuario.java",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat_offline\\Servidor.java",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat_offline\\Cliente.java"
             ],
             "options": {
                 "cwd": "${workspaceFolder}"
@@ -154,85 +154,244 @@
             }
         },
         {
-            "label": "Chat: abrir Servidor",
+            "label": "Chat offline: abrir Servidor",
             "type": "process",
             "command": "java",
+            "isBackground": true,
             "args": [
                 "-cp",
                 "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
-                "PSER.ud2.servidor_cliente.chat.Servidor"
+                "PSER.ud2.servidor_cliente.chat_offline.Servidor"
             ],
+            "problemMatcher": {
+                "owner": "chat-offline-server",
+                "pattern": {
+                    "regexp": "^$"
+                },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "^",
+                    "endsPattern": "^Servidor encendido en el puerto \\d+$"
+                }
+            },
             "presentation": {
                 "panel": "dedicated",
-                "group": "chat",
+                "group": "chat-offline",
                 "reveal": "always",
                 "focus": false
             }
         },
         {
-            "label": "Chat: abrir Cliente 1",
+            "label": "Chat offline: abrir Cliente 1",
             "type": "process",
             "command": "java",
             "args": [
                 "-cp",
                 "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
-                "PSER.ud2.servidor_cliente.chat.Cliente"
+                "PSER.ud2.servidor_cliente.chat_offline.Cliente"
             ],
             "presentation": {
                 "panel": "dedicated",
-                "group": "chat",
+                "group": "chat-offline",
                 "reveal": "always",
                 "focus": false
             }
         },
         {
-            "label": "Chat: abrir Cliente 2",
+            "label": "Chat offline: abrir Cliente 2",
             "type": "process",
             "command": "java",
             "args": [
                 "-cp",
                 "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
-                "PSER.ud2.servidor_cliente.chat.Cliente"
+                "PSER.ud2.servidor_cliente.chat_offline.Cliente"
             ],
             "presentation": {
                 "panel": "dedicated",
-                "group": "chat",
+                "group": "chat-offline",
                 "reveal": "always",
                 "focus": false
             }
         },
         {
-            "label": "Chat: abrir Cliente 3",
+            "label": "Chat offline: abrir Cliente 3",
             "type": "process",
             "command": "java",
             "args": [
                 "-cp",
                 "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
-                "PSER.ud2.servidor_cliente.chat.Cliente"
+                "PSER.ud2.servidor_cliente.chat_offline.Cliente"
             ],
             "presentation": {
                 "panel": "dedicated",
-                "group": "chat",
+                "group": "chat-offline",
                 "reveal": "always",
                 "focus": false
             }
         },
         {
-            "label": "Chat: lanzar procesos",
+            "label": "Chat offline: lanzar clientes",
             "dependsOn": [
-                "Chat: abrir Servidor",
-                "Chat: abrir Cliente 1",
-                "Chat: abrir Cliente 2",
-                "Chat: abrir Cliente 3"
+                "Chat offline: abrir Cliente 1",
+                "Chat offline: abrir Cliente 2",
+                "Chat offline: abrir Cliente 3"
             ],
             "dependsOrder": "parallel",
             "problemMatcher": []
         },
         {
-            "label": "Chat: Servidor + 3 Clientes",
+            "label": "Chat offline: lanzar procesos",
             "dependsOn": [
-                "Chat: compilar",
-                "Chat: lanzar procesos"
+                "Chat offline: abrir Servidor",
+                "Chat offline: lanzar clientes"
+            ],
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        },
+        {
+            "label": "Chat offline: Servidor + 3 clientes",
+            "dependsOn": [
+                "Chat offline: compilar",
+                "Chat offline: lanzar procesos"
+            ],
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        },
+        {
+            "label": "Chat LAN: compilar",
+            "type": "process",
+            "command": "javac",
+            "args": [
+                "-d",
+                "${workspaceFolder}\\bin",
+                "-cp",
+                "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat_local_online\\Comando.java",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat_local_online\\Config.java",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat_local_online\\MensajeProtocolo.java",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat_local_online\\Usuario.java",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat_local_online\\Servidor.java",
+                "${workspaceFolder}\\src\\PSER\\ud2\\servidor_cliente\\chat_local_online\\Cliente.java"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": {
+                "owner": "javac",
+                "fileLocation": "absolute",
+                "pattern": {
+                    "regexp": "^(.*\\.java):(\\d+): (error|warning): (.*)$",
+                    "file": 1,
+                    "line": 2,
+                    "severity": 3,
+                    "message": 4
+                }
+            },
+            "presentation": {
+                "reveal": "never",
+                "close": true
+            }
+        },
+        {
+            "label": "Chat LAN: abrir Servidor",
+            "type": "process",
+            "command": "java",
+            "isBackground": true,
+            "args": [
+                "-cp",
+                "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
+                "PSER.ud2.servidor_cliente.chat_local_online.Servidor"
+            ],
+            "problemMatcher": {
+                "owner": "chat-lan-server",
+                "pattern": {
+                    "regexp": "^$"
+                },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "^",
+                    "endsPattern": "^Servidor escuchando en todas las interfaces, puerto \\d+$"
+                }
+            },
+            "presentation": {
+                "panel": "dedicated",
+                "group": "chat-lan",
+                "reveal": "always",
+                "focus": false
+            }
+        },
+        {
+            "label": "Chat LAN: abrir Cliente 1",
+            "type": "process",
+            "command": "java",
+            "args": [
+                "-cp",
+                "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
+                "PSER.ud2.servidor_cliente.chat_local_online.Cliente"
+            ],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "chat-lan",
+                "reveal": "always",
+                "focus": false
+            }
+        },
+        {
+            "label": "Chat LAN: abrir Cliente 2",
+            "type": "process",
+            "command": "java",
+            "args": [
+                "-cp",
+                "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
+                "PSER.ud2.servidor_cliente.chat_local_online.Cliente"
+            ],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "chat-lan",
+                "reveal": "always",
+                "focus": false
+            }
+        },
+        {
+            "label": "Chat LAN: abrir Cliente 3",
+            "type": "process",
+            "command": "java",
+            "args": [
+                "-cp",
+                "${workspaceFolder}\\bin;${workspaceFolder}\\lib\\*",
+                "PSER.ud2.servidor_cliente.chat_local_online.Cliente"
+            ],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "chat-lan",
+                "reveal": "always",
+                "focus": false
+            }
+        },
+        {
+            "label": "Chat LAN: lanzar clientes",
+            "dependsOn": [
+                "Chat LAN: abrir Cliente 1",
+                "Chat LAN: abrir Cliente 2",
+                "Chat LAN: abrir Cliente 3"
+            ],
+            "dependsOrder": "parallel",
+            "problemMatcher": []
+        },
+        {
+            "label": "Chat LAN: lanzar procesos",
+            "dependsOn": [
+                "Chat LAN: abrir Servidor",
+                "Chat LAN: lanzar clientes"
+            ],
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        },
+        {
+            "label": "Chat LAN: Servidor + 3 clientes",
+            "dependsOn": [
+                "Chat LAN: compilar",
+                "Chat LAN: lanzar procesos"
             ],
             "dependsOrder": "sequence",
             "problemMatcher": []

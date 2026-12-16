@@ -8,6 +8,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketAddress;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -129,7 +130,7 @@ public class Servidor {
 
     public static void main(String[] args) throws IOException {
         Usuario admin = new Usuario("admin", "qwertY");
-        Servidor servidor = new Servidor(new Config(), admin);
+        Servidor servidor = new Servidor(new Config(5000, "localhost"), admin);
         servidor.turnOn(admin);
     }
 
@@ -158,23 +159,33 @@ public class Servidor {
                 out.flush();
                 in = new ObjectInputStream(socketCerrable.getInputStream());
 
-                MensajeProtocolo login = leerMensaje();
-                if (login.tipo() != MensajeProtocolo.Tipo.LOGIN) {
-                    enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.LOGIN_REJECTED,
-                            "Se esperaba un mensaje de inicio de sesión."));
-                    return;
-                }
+                while (!cerrada.get()) {
+                    if (servidor.isOff()) {
+                        enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.SERVER_SHUTDOWN,
+                                "El servidor está apagado."));
+                        return;
+                    }
 
-                String errorLogin = servidor.iniciarSesion(
-                        this, login.nombreUsuario(), login.password());
-                if (errorLogin != null) {
-                    enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.LOGIN_REJECTED, errorLogin));
-                    return;
-                }
+                    MensajeProtocolo login = MensajeProtocolo.leer(in);
+                    if (login.tipo() != MensajeProtocolo.Tipo.LOGIN) {
+                        enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.LOGIN_REJECTED,
+                                "Se esperaba un mensaje de inicio de sesión."));
+                        continue;
+                    }
 
-                enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.LOGIN_ACCEPTED,
-                        "Conexión establecida."));
-                atenderCliente();
+                    String errorLogin = servidor.iniciarSesion(
+                            this, login.nombreUsuario(), login.password());
+                    if (errorLogin != null) {
+                        enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.LOGIN_REJECTED, errorLogin));
+                        continue;
+                    }
+
+                    enviar(new MensajeProtocolo(MensajeProtocolo.Tipo.LOGIN_ACCEPTED,
+                            "Conexión establecida.", null, null, usuario));
+                    if (atenderCliente()) {
+                        return;
+                    }
+                }
             } catch (EOFException e) {
                 System.out.println("El cliente cerró la conexión.");
             } catch (ClassNotFoundException | ClassCastException e) {
@@ -184,61 +195,112 @@ public class Servidor {
                     System.err.println("Error en la conexión con " + direccionCliente + ": " + e.getMessage());
                 }
             } finally {
-                cerrarSesion();
+                cerrada.set(true);
+                servidor.gestConex.cerrarSesion(this);
                 try {
                     socket.close();
                 } catch (IOException e) {
                     System.err.println("No se pudo cerrar la conexión: " + e.getMessage());
                 }
                 System.out.println("Se ha desconectado " + direccionCliente);
+                /*if (enChat) {
+                    
+                }
+                for (ConexionServidor miembro : servidor.gestConex.salirChat(this)) {
+                    try {
+                        miembro.enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.SERVER_NOTICE,
+                                getUserName() + " persión la conexión."));
+                    } catch (IOException e) {
+                        miembro.abortar();
+                    }
+                }*/
             }
         }
 
-        private void atenderCliente() throws IOException, ClassNotFoundException {
+        private boolean atenderCliente() throws IOException, ClassNotFoundException {
             while (!cerrada.get()) {
-                enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ROOM_PROMPT,
-                        "¿A qué chat quieres unirte?"));
-                MensajeProtocolo seleccion = leerMensaje();
-                if (seleccion.tipo() != MensajeProtocolo.Tipo.JOIN_ROOM) {
+                List<String> chatsDisponibles = servidor.gestConex.chatsDisponibles();
+                StringBuilder pregunta = new StringBuilder("Chats disponibles:\n");
+                if (chatsDisponibles.isEmpty()) {
+                    pregunta.append("  (ninguno todavía)\n");
+                } else {
+                    for (String chatDisponible : chatsDisponibles) {
+                        pregunta.append("  - ").append(chatDisponible).append('\n');
+                    }
+                }
+                if (servidor.isOff()) {
+                    pregunta.append("El servidor está apagado. Escribe ")
+                            .append(servidor.conf.getComand("FIN"))
+                            .append(" para cerrar sesión.");
+                } else {
+                    pregunta.append("Escribe el nombre de un chat para entrar, /crear <nombre> "
+                            + "para crear uno nuevo o ")
+                            .append(servidor.conf.getComand("FIN"))
+                            .append(" para cerrar sesión.");
+                }
+                enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ROOM_PROMPT, pregunta.toString()));
+                MensajeProtocolo seleccion = MensajeProtocolo.leer(in);
+                if (seleccion.tipo() != MensajeProtocolo.Tipo.JOIN_ROOM
+                        && seleccion.tipo() != MensajeProtocolo.Tipo.CREATE_ROOM) {
                     enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ERROR,
-                            "Se esperaba el nombre del chat."));
+                            "Se esperaba entrar en un chat o crear uno."));
                     continue;
                 }
 
                 String chat = seleccion.contenido() == null ? "" : seleccion.contenido().trim();
-                if (chat.isEmpty()) {
+                if (chat.isEmpty() || chat.contains("\n") || chat.contains("\r")) {
                     enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ROOM_REJECTED,
-                            "El nombre del chat no puede estar vacío."));
+                            "El nombre del chat no puede estar vacío ni contener saltos de línea."));
                     continue;
                 }
-                if (chat.equals(servidor.conf.getComand("FIN"))) {
-                    cerrarSesion();
-                    return;
+                boolean crearChat = seleccion.tipo() == MensajeProtocolo.Tipo.CREATE_ROOM;
+                if (!crearChat && chat.equals(servidor.conf.getComand("FIN"))) {
+                    Usuario perfil = servidor.gestConex.cerrarSesion(this);
+                    usuario = null;
+                    if (servidor.isOff()) {
+                        enviar(new MensajeProtocolo(MensajeProtocolo.Tipo.SERVER_SHUTDOWN,
+                                "Sesión cerrada; el servidor está apagado.", null, null, perfil));
+                        cerrada.set(true);
+                        return true;
+                    }
+                    enviar(new MensajeProtocolo(MensajeProtocolo.Tipo.SESSION_CLOSED,
+                            "Sesión cerrada. Puedes iniciar sesión con otra cuenta.",
+                            null, null, perfil));
+                    return false;
                 }
-                if (chat.equals(servidor.conf.getComand("APAGAR"))) {
+                if (!crearChat && chat.equals(servidor.conf.getComand("APAGAR"))) {
                     if (servidor.apagar(this)) {
-                        return;
+                        continue;
                     }
                     enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ROOM_REJECTED,
                             "Solo un administrador puede apagar el servidor."));
                     continue;
                 }
-                if (servidor.off || !servidor.gestConex.entrarChat(this, chat)) {
+                if (chat.equals(servidor.conf.getComand("FIN"))
+                        || chat.equals(servidor.conf.getComand("APAGAR"))) {
                     enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ROOM_REJECTED,
-                            "No se puede entrar en ese chat."));
+                            "Ese nombre está reservado para un comando."));
+                    continue;
+                }
+                if (servidor.off || !servidor.gestConex.entrarChat(this, chat, crearChat)) {
+                    String motivo = crearChat
+                            ? "Ese chat ya existe. Escribe su nombre para entrar."
+                            : "Ese chat no existe. Usa /crear <nombre> para crearlo.";
+                    enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ROOM_REJECTED,
+                            servidor.off ? "El servidor está apagado." : motivo));
                     continue;
                 }
 
                 enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ROOM_JOINED,
                         "Has entrado en \"" + chat + "\"."));
                 atenderChat();
-                return;
             }
+            return true;
         }
 
         private void atenderChat() throws IOException, ClassNotFoundException {
             while (!cerrada.get()) {
-                MensajeProtocolo mensaje = leerMensaje();
+                MensajeProtocolo mensaje = MensajeProtocolo.leer(in);
                 if (mensaje.tipo() != MensajeProtocolo.Tipo.CHAT_TEXT || mensaje.contenido() == null) {
                     enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ERROR,
                             "Se esperaba un mensaje de chat."));
@@ -247,9 +309,16 @@ public class Servidor {
 
                 String texto = mensaje.contenido();
                 if (texto.equals(servidor.conf.getComand("FIN"))) {
-                    cerrarSesion();
-                    enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.SERVER_NOTICE,
-                                getUserName() + " salió del chat."));
+                    for (ConexionServidor miembro : servidor.gestConex.salirChat(this)) {
+                        try {
+                            miembro.enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.SERVER_NOTICE,
+                                    getUserName() + " salió del chat."));
+                        } catch (IOException e) {
+                            miembro.abortar();
+                        }
+                    }
+                    enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ROOM_LEFT,
+                            "Has salido del chat."));
                     return;
                 }
                 if (texto.equals(servidor.conf.getComand("APAGAR"))) {
@@ -263,30 +332,15 @@ public class Servidor {
                     continue;
                 }
 
-                servidor.gestConex.difundir(this, texto);
-                enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.MESSAGE_ACK,
-                        "Mensaje enviado."));
+                if (!servidor.gestConex.difundir(this, texto)) {
+                    enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.MESSAGE_ACK,
+                            "No se pudo entregar el mensaje a todos los participantes."));
+                }
             }
-        }
-
-        private MensajeProtocolo leerMensaje() throws IOException, ClassNotFoundException {
-            Object recibido = in.readObject();
-            if (!(recibido instanceof MensajeProtocolo mensaje)) {
-                throw new IOException("Tipo de mensaje de protocolo no válido.");
-            }
-            return mensaje;
         }
 
         private void enviar(MensajeProtocolo mensaje) throws IOException {
-            ObjectOutputStream flujo = out;
-            if (flujo == null) {
-                throw new IOException("La conexión todavía no tiene un flujo de salida.");
-            }
-            synchronized (flujo) {
-                flujo.writeObject(mensaje);
-                flujo.flush();
-                flujo.reset();
-            }
+            MensajeProtocolo.enviar(out, mensaje);
         }
 
         private String getUserName() {
@@ -304,7 +358,7 @@ public class Servidor {
             Usuario perfil = servidor.gestConex.cerrarSesion(this);
             try {
                 enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.SERVER_NOTICE, aviso));
-                enviar(new MensajeProtocolo(MensajeProtocolo.Tipo.SESSION_CLOSED,
+                enviar(new MensajeProtocolo(MensajeProtocolo.Tipo.SERVER_SHUTDOWN,
                         "Sesión cerrada porque el servidor se está apagando.",
                         null, null, perfil));
             } catch (IOException e) {
@@ -314,21 +368,6 @@ public class Servidor {
                     socket.close();
                 } catch (IOException e) {
                     System.err.println("No se pudo cerrar la conexión: " + e.getMessage());
-                }
-            }
-        }
-
-        private void cerrarSesion() {
-            if (!cerrada.compareAndSet(false, true)) {
-                return;
-            }
-            Usuario perfil = servidor.gestConex.cerrarSesion(this);
-            if (perfil != null) {
-                try {
-                    enviar(new MensajeProtocolo(MensajeProtocolo.Tipo.SESSION_CLOSED,
-                            "Sesión cerrada.", null, null, perfil));
-                } catch (IOException e) {
-                    System.err.println("No se pudo enviar la confirmación de cierre: " + e.getMessage());
                 }
             }
         }
@@ -349,6 +388,7 @@ public class Servidor {
         private final Map<String, Cuenta> cuentas = new HashMap<>();
         private final Map<String, ConexionServidor> sesionesActivas = new HashMap<>();
         private final Map<String, Set<ConexionServidor>> chats = new HashMap<>();
+        private final Map<String, String> nombresChats = new HashMap<>();
         private final Set<String> administradores = new HashSet<>();
         private final Set<ConexionServidor> conexiones = new HashSet<>();
         private final Config conf;
@@ -405,7 +445,7 @@ public class Servidor {
             return cuenta != null && Objects.equals(cuenta.password, password);
         }
 
-        private synchronized boolean entrarChat(ConexionServidor conexion, String nombreChat) {
+        private synchronized boolean entrarChat(ConexionServidor conexion, String nombreChat, boolean crear) {
             if (conexion == null || nombreChat == null || conexion.claveUsuario == null
                     || sesionesActivas.get(conexion.claveUsuario) != conexion || conexion.chatKey != null) {
                 return false;
@@ -414,34 +454,70 @@ public class Servidor {
             if (clave.isEmpty()) {
                 return false;
             }
-            chats.computeIfAbsent(clave, key -> new HashSet<>()).add(conexion);
+            Set<ConexionServidor> miembros = chats.get(clave);
+            if (crear) {
+                if (miembros != null) {
+                    return false;
+                }
+                miembros = new HashSet<>();
+                chats.put(clave, miembros);
+                nombresChats.put(clave, nombreChat.trim());
+            } else if (miembros == null) {
+                return false;
+            }
+            miembros.add(conexion);
             conexion.chatKey = clave;
             return true;
         }
 
-        private void difundir(ConexionServidor emisor, String texto) {
+        private synchronized List<String> chatsDisponibles() {
+            List<String> disponibles = new ArrayList<>(nombresChats.values());
+            Collections.sort(disponibles, String.CASE_INSENSITIVE_ORDER);
+            return disponibles;
+        }
+
+        private List<ConexionServidor> salirChat(ConexionServidor conexion) {
+            synchronized (this) {
+                if (conexion == null || conexion.chatKey == null) {
+                    return List.of();
+                }
+                Set<ConexionServidor> miembros = chats.get(conexion.chatKey);
+                if (miembros == null || !miembros.remove(conexion)) {
+                    conexion.chatKey = null;
+                    return List.of();
+                }
+                List<ConexionServidor> restantes = new ArrayList<>(miembros);
+                conexion.chatKey = null;
+                return restantes;
+            }
+        }
+
+        private boolean difundir(ConexionServidor emisor, String texto) {
             List<ConexionServidor> destinatarios;
             String sala;
             synchronized (this) {
                 sala = emisor.chatKey;
                 Set<ConexionServidor> miembros = sala == null ? null : chats.get(sala);
                 if (miembros == null || !miembros.contains(emisor)) {
-                    return;
+                    return false;
                 }
                 destinatarios = new ArrayList<>(miembros);
             }
 
             MensajeProtocolo mensaje = MensajeProtocolo.text(
                     MensajeProtocolo.Tipo.CHAT_MESSAGE, emisor.getUserName() + ": " + texto);
+            boolean enviadoATodos = true;
             for (ConexionServidor destinatario : destinatarios) {
                 if (destinatario != emisor) {
                     try {
                         destinatario.enviar(mensaje);
                     } catch (IOException e) {
+                        enviadoATodos = false;
                         destinatario.abortar();
                     }
                 }
             }
+            return enviadoATodos;
         }
 
         private void avisarChats(String aviso) {
@@ -484,9 +560,6 @@ public class Servidor {
                 Set<ConexionServidor> miembros = chats.get(conexion.chatKey);
                 if (miembros != null) {
                     miembros.remove(conexion);
-                    if (miembros.isEmpty()) {
-                        chats.remove(conexion.chatKey);
-                    }
                 }
                 conexion.chatKey = null;
             }
