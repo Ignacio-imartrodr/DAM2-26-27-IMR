@@ -1,4 +1,4 @@
-package PSER.ud2.servidor_cliente.chat_local_online;
+package PSER.ud2.servidor_cliente.multisala.chat_local_online;
 
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -18,15 +18,15 @@ public class Config implements Serializable {
     }
 
     public Config(int puerto, String direcServer) {
-        this("shutdown", "salir", puerto /* puerto Dinámico cualquiera */, direcServer, '/');
+        this("shutdown", "salir", "crear", puerto /* puerto Dinámico cualquiera */, direcServer, '/');
     }
 
-    public Config(String comandApagar, String comandFin, int puerto, String direcServer, char indicador) {
+    public Config(String comandApagar, String comandFin, String comandCrear, int puerto, String direcServer, char indicador) {
         this.INDICADOR = indicador;
         this.puerto = puerto;
         this.direcServer = direcServer;
         this.comandos = new HashMap<>(2);
-        if (!addComand(new Comando("APAGAR", comandApagar), new Comando("FIN", comandFin))) {
+        if (!addComand(new Comando("APAGAR", comandApagar), new Comando("FIN", comandFin), new Comando("CREAR", comandCrear))) {
             throw new IllegalArgumentException("Los valores de comando no pueden ser null");
         }
     }

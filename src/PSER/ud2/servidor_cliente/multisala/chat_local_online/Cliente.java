@@ -1,8 +1,9 @@
-package PSER.ud2.servidor_cliente.chat_offline;
+package PSER.ud2.servidor_cliente.multisala.chat_local_online;
 
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.net.ConnectException;
 import java.net.Socket;
 import java.util.Scanner;
 
@@ -45,6 +46,8 @@ public class Cliente {
                     "lector-chat-offline");
             lector.setDaemon(true);
             lector.start();
+            
+            System.out.print("Mensaje (" + conf.getComand("FIN") + " para salir del chat): ");
 
             while (true) {
                 synchronized (estado) {
@@ -60,8 +63,7 @@ public class Cliente {
                         return;
                     }
                 }
-
-                System.out.print("Mensaje (" + conf.getComand("FIN") + " para salir del chat): ");
+                
                 if (!consola.hasNextLine()) {
                     socket.close();
                     return;
@@ -75,6 +77,9 @@ public class Cliente {
                 }
                 enviar(out, MensajeProtocolo.text(MensajeProtocolo.Tipo.CHAT_TEXT, texto));
             }
+        } catch (ConnectException e) {
+            throw new IOException("No se pudo conectar con " + conf.getDirecServer() + ":"
+                    + conf.getPuerto() + ". Comprueba la IP, el puerto y el firewall del servidor.", e);
         }
     }
 
@@ -218,7 +223,28 @@ public class Cliente {
     }
 
     public static void main(String[] args) throws IOException {
+        if (args.length > 2) {
+            throw new IllegalArgumentException("Uso: Cliente [ip-servidor] [puerto]");
+        }
         Scanner consola = new Scanner(System.in);
+        String direccionServidor;
+        if (args.length > 0) {
+            direccionServidor = args[0];
+        } else {
+            System.out.print("IP o nombre del servidor [localhost]: ");
+            direccionServidor = consola.nextLine().trim();
+            if (direccionServidor.isEmpty()) {
+                direccionServidor = "localhost";
+            }
+        }
+        int puerto = args.length > 1 ? Integer.parseInt(args[1]) : 5000;
+        if (direccionServidor.isBlank()) {
+            throw new IllegalArgumentException("La IP o el nombre del servidor no puede estar vacío.");
+        }
+        if (puerto < 1 || puerto > 65535) {
+            throw new IllegalArgumentException("El puerto debe estar entre 1 y 65535.");
+        }
+
         System.out.print("Nombre de usuario?: ");
         String nombre = consola.nextLine();
 
@@ -228,7 +254,8 @@ public class Cliente {
             password = null;
         }
 
-        Cliente cliente = new Cliente(new Usuario(nombre, password, new Config()));
+        Config conf = new Config(puerto, direccionServidor);
+        Cliente cliente = new Cliente(new Usuario(nombre, password, conf));
         cliente.conectar(consola);
     }
 }

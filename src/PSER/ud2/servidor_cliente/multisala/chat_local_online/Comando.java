@@ -1,4 +1,4 @@
-package PSER.ud2.servidor_cliente.chat_local_online;
+package PSER.ud2.servidor_cliente.multisala.chat_local_online;
 
 import java.util.Locale;
 

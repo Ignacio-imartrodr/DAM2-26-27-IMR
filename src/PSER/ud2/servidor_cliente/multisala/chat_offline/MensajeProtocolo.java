@@ -1,4 +1,4 @@
-package PSER.ud2.servidor_cliente.chat_local_online;
+package PSER.ud2.servidor_cliente.multisala.chat_offline;
 
 import java.io.IOException;
 import java.io.ObjectInputStream;
@@ -18,6 +18,7 @@ public record MensajeProtocolo(
         LOGIN_REJECTED,
         ROOM_PROMPT,
         JOIN_ROOM,
+        CREATE_ROOM,
         ROOM_JOINED,
         ROOM_LEFT,
         ROOM_REJECTED,

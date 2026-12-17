@@ -1,4 +1,4 @@
-package PSER.ud2.servidor_cliente.chat_local_online;
+package PSER.ud2.servidor_cliente.multisala.chat_offline;
 
 import java.io.IOException;
 import java.io.ObjectInputStream;
@@ -46,8 +46,6 @@ public class Cliente {
                     "lector-chat-offline");
             lector.setDaemon(true);
             lector.start();
-            
-            System.out.print("Mensaje (" + conf.getComand("FIN") + " para salir del chat): ");
 
             while (true) {
                 synchronized (estado) {
@@ -63,19 +61,31 @@ public class Cliente {
                         return;
                     }
                 }
-                
+
                 if (!consola.hasNextLine()) {
                     socket.close();
                     return;
                 }
 
                 String texto = consola.nextLine();
-                if (texto.equals(conf.getComand("FIN"))) {
-                    synchronized (estado) {
+                synchronized (estado) {
+                    if (estado.finalizado) {
+                        return;
+                    }
+                    if (texto.equals(conf.getComand("FIN"))) {
                         estado.enChat = false;
                     }
                 }
-                enviar(out, MensajeProtocolo.text(MensajeProtocolo.Tipo.CHAT_TEXT, texto));
+                try {
+                    enviar(out, MensajeProtocolo.text(MensajeProtocolo.Tipo.CHAT_TEXT, texto));
+                } catch (IOException e) {
+                    synchronized (estado) {
+                        if (estado.finalizado) {
+                            return;
+                        }
+                    }
+                    throw e;
+                }
             }
         } catch (ConnectException e) {
             throw new IOException("No se pudo conectar con " + conf.getDirecServer() + ":"
@@ -92,6 +102,8 @@ public class Cliente {
                     case LOGIN_ACCEPTED:
                         actualizarUsuario(mensaje, conf);
                         System.out.println(mensaje.contenido());
+                        System.out.println("Escribe tus mensajes (" + conf.getComand("FIN") + " para cerrar sesión):");
+                        cambiarEstado(estado, true);
                         break;
                     case LOGIN_REJECTED:
                         System.out.println(mensaje.contenido());
@@ -108,8 +120,16 @@ public class Cliente {
                             finalizar(estado);
                             return;
                         }
-                        enviar(out, MensajeProtocolo.text(
-                                MensajeProtocolo.Tipo.JOIN_ROOM, consola.nextLine()));
+                        String seleccion = consola.nextLine().trim();
+                        if (seleccion.startsWith(conf.getComand("CREAR") + " ")) {
+                            enviar(out, MensajeProtocolo.text(
+                                    MensajeProtocolo.Tipo.CREATE_ROOM, seleccion.substring(conf.getComand("CREAR").length() + 1).trim()));
+                        } else if (seleccion.equals(conf.getComand("CREAR"))) {
+                            enviar(out, MensajeProtocolo.text(MensajeProtocolo.Tipo.CREATE_ROOM, ""));
+                        } else {
+                            enviar(out, MensajeProtocolo.text(
+                                    MensajeProtocolo.Tipo.JOIN_ROOM, seleccion));
+                        }
                         break;
                     case ROOM_REJECTED:
                     case SERVER_NOTICE:
@@ -215,28 +235,7 @@ public class Cliente {
     }
 
     public static void main(String[] args) throws IOException {
-        if (args.length > 2) {
-            throw new IllegalArgumentException("Uso: Cliente [ip-servidor] [puerto]");
-        }
         Scanner consola = new Scanner(System.in);
-        String direccionServidor;
-        if (args.length > 0) {
-            direccionServidor = args[0];
-        } else {
-            System.out.print("IP o nombre del servidor [localhost]: ");
-            direccionServidor = consola.nextLine().trim();
-            if (direccionServidor.isEmpty()) {
-                direccionServidor = "localhost";
-            }
-        }
-        int puerto = args.length > 1 ? Integer.parseInt(args[1]) : 5000;
-        if (direccionServidor.isBlank()) {
-            throw new IllegalArgumentException("La IP o el nombre del servidor no puede estar vacío.");
-        }
-        if (puerto < 1 || puerto > 65535) {
-            throw new IllegalArgumentException("El puerto debe estar entre 1 y 65535.");
-        }
-
         System.out.print("Nombre de usuario?: ");
         String nombre = consola.nextLine();
 
@@ -246,8 +245,7 @@ public class Cliente {
             password = null;
         }
 
-        Config conf = new Config(puerto, direccionServidor);
-        Cliente cliente = new Cliente(new Usuario(nombre, password, conf));
+        Cliente cliente = new Cliente(new Usuario(nombre, password, new Config()));
         cliente.conectar(consola);
     }
 }

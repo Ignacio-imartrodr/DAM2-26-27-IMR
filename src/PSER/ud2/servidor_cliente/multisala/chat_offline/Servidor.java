@@ -1,4 +1,4 @@
-package PSER.ud2.servidor_cliente.chat_offline;
+package PSER.ud2.servidor_cliente.multisala.chat_offline;
 
 import java.io.EOFException;
 import java.io.IOException;
@@ -194,6 +194,14 @@ public class Servidor {
                 if (!cerrada.get()) {
                     System.err.println("Error en la conexión con " + direccionCliente + ": " + e.getMessage());
                 }
+                for (ConexionServidor miembro : servidor.gestConex.salirChat(this)) {
+                    try {
+                        miembro.enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.SERVER_NOTICE,
+                                getUserName() + " perdió la conexión."));
+                    } catch (IOException io) {
+                        miembro.abortar();
+                    }
+                }
             } finally {
                 cerrada.set(true);
                 servidor.gestConex.cerrarSesion(this);
@@ -203,17 +211,6 @@ public class Servidor {
                     System.err.println("No se pudo cerrar la conexión: " + e.getMessage());
                 }
                 System.out.println("Se ha desconectado " + direccionCliente);
-                /*if (enChat) {
-                    
-                }
-                for (ConexionServidor miembro : servidor.gestConex.salirChat(this)) {
-                    try {
-                        miembro.enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.SERVER_NOTICE,
-                                getUserName() + " persión la conexión."));
-                    } catch (IOException e) {
-                        miembro.abortar();
-                    }
-                }*/
             }
         }
 
@@ -292,7 +289,7 @@ public class Servidor {
                 }
 
                 enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ROOM_JOINED,
-                        "Has entrado en \"" + chat + "\"."));
+                        "Has entrado en \"" + chat + "\", " + servidor.conf.getComand("FIN") + " para salir"));
                 atenderChat();
             }
             return true;
@@ -385,7 +382,7 @@ public class Servidor {
     }
 
     private static final class GestorConexiones {
-        private final Map<String, Cuenta> cuentas = new HashMap<>();
+        private final Map<String, Usuario> usuarios = new HashMap<>();
         private final Map<String, ConexionServidor> sesionesActivas = new HashMap<>();
         private final Map<String, Set<ConexionServidor>> chats = new HashMap<>();
         private final Map<String, String> nombresChats = new HashMap<>();
@@ -404,8 +401,7 @@ public class Servidor {
                 }
                 String nombre = admin.getName().trim();
                 this.administradores.add(nombre);
-                cuentas.put(nombre, new Cuenta(admin.getPassword(),
-                        new Usuario(nombre, admin.getPassword(), conf)));
+                usuarios.put(nombre, new Usuario(nombre, admin.getPassword(), conf));
             }
         }
 
@@ -414,11 +410,11 @@ public class Servidor {
                 return "El nombre de usuario no puede estar vacío.";
             }
             nombre = nombre.trim();
-            Cuenta cuenta = cuentas.get(nombre);
-            if (cuenta == null) {
-                cuenta = new Cuenta(password, new Usuario(nombre, password, conf));
-                cuentas.put(nombre, cuenta);
-            } else if (!Objects.equals(cuenta.password, password)) {
+            Usuario usuario = usuarios.get(nombre);
+            if (usuario == null) {
+                usuario = new Usuario(nombre, password, conf);
+                usuarios.put(nombre, usuario);
+            } else if (!Objects.equals(usuario.getPassword(), password)) {
                 return "La contraseña no es correcta.";
             }
             if (sesionesActivas.containsKey(nombre)) {
@@ -426,10 +422,10 @@ public class Servidor {
             }
 
             conexion.claveUsuario = nombre;
-            conexion.usuario = cuenta.perfil;
+            conexion.usuario = usuario;
             sesionesActivas.put(nombre, conexion);
             conexiones.add(conexion);
-            cuenta.perfil.addInicio(nombreServidor());
+            usuario.addInicio(nombreServidor());
             return null;
         }
 
@@ -438,11 +434,15 @@ public class Servidor {
         }
 
         private synchronized boolean validarAdministrador(String nombre, String password) {
-            if (nombre == null || !administradores.contains(nombre)) {
+            if (nombre == null) {
                 return false;
             }
-            Cuenta cuenta = cuentas.get(nombre);
-            return cuenta != null && Objects.equals(cuenta.password, password);
+            String clave = nombre.trim();
+            if (!administradores.contains(clave)) {
+                return false;
+            }
+            Usuario usuario = usuarios.get(clave);
+            return usuario != null && Objects.equals(usuario.getPassword(), password);
         }
 
         private synchronized boolean entrarChat(ConexionServidor conexion, String nombreChat, boolean crear) {
@@ -563,18 +563,7 @@ public class Servidor {
                 }
                 conexion.chatKey = null;
             }
-            Cuenta cuenta = cuentas.get(nombre);
-            return cuenta == null ? null : cuenta.perfil;
-        }
-
-        private static final class Cuenta {
-            private final String password;
-            private final Usuario perfil;
-
-            private Cuenta(String password, Usuario perfil) {
-                this.password = password;
-                this.perfil = perfil;
-            }
+            return usuarios.get(nombre);
         }
     }
 }

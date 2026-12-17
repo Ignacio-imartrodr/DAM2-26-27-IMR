@@ -1,4 +1,4 @@
-package PSER.ud2.servidor_cliente.chat_offline;
+package PSER.ud2.servidor_cliente.multisala.chat_local_online;
 
 import java.io.Serializable;
 import java.util.HashMap;

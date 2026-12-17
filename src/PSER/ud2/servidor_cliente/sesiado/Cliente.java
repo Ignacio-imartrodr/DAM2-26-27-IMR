@@ -3,103 +3,225 @@ package PSER.ud2.servidor_cliente.sesiado;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.net.ConnectException;
 import java.net.Socket;
 import java.util.Scanner;
 
 public class Cliente {
-    private Usuario us;
-    private Config conf;
+    private volatile Usuario us;
 
-    public Cliente(Usuario us, Config conf) {
+    public Cliente(Usuario us) {
+        if (us == null || us.getConfig() == null) {
+            throw new IllegalArgumentException("El usuario y su configuración no pueden ser null");
+        }
         this.us = us;
-        this.conf = conf;
     }
 
     public Usuario getUs() {
         return us;
     }
 
-    public Config getConf() {
-        return conf;
+    public Config getConfig() {
+        return us.getConfig();
     }
 
-
-    public void conectar() throws IOException, ClassNotFoundException {
-        //TODO revisar implementación MensajeProtocolo
-        Scanner sc = new Scanner(System.in);
-        Socket socket = new Socket(conf.getDirecServer(), conf.getPuerto());
-        ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream());
-        ObjectInputStream in = new ObjectInputStream(socket.getInputStream());
-
-        // INDICAMOS QUIENES SOMOS Y VERIFICAMOS CONEXIÓN...
-        MensajeProtocolo.enviar(out, new MensajeProtocolo(MensajeProtocolo.Tipo.LOGIN, null, us));
-
-        boolean conexionRechazada = true;
-
-        MensajeProtocolo msjRecibido = MensajeProtocolo.leer(in);
-        if (msjRecibido.tipo().equals(MensajeProtocolo.Tipo.LOGIN_ACCEPTED)) {
-            System.out.println(msjRecibido.contenido() == null ? "Conexión establecida" : msjRecibido.contenido());
-            conexionRechazada = false;
-        } else if (msjRecibido.tipo().equals(MensajeProtocolo.Tipo.LOGIN_REJECTED)) {
-            System.out.println(msjRecibido.contenido() == null ? "Conexión rechazada por motivo desconocido" : msjRecibido.contenido());
-        } else {
-            System.out.println("Mensaje de tipo inesperado" + (msjRecibido.contenido() == null ? "" : (": " + msjRecibido.contenido())));
-        }
-
-        String mensaje = "";
-        while (!mensaje.equalsIgnoreCase(conf.getComand("FIN")) && !conexionRechazada) {
-            // ENVIAMOS ...
-            System.out.print("Mensaje: ");
-            mensaje = sc.nextLine();
-            MensajeProtocolo.enviar(out, MensajeProtocolo.text(MensajeProtocolo.Tipo.MESSAGE, mensaje));
-            // RECIBIMOS ...
-            msjRecibido = MensajeProtocolo.leer(in);
-            if (msjRecibido.tipo().equals(MensajeProtocolo.Tipo.MESSAGE_ACK)) {
-                System.out.println(msjRecibido.contenido() == null ? "" : msjRecibido.contenido());
-            } else if (msjRecibido.tipo().equals(MensajeProtocolo.Tipo.LOGIN_REJECTED)) {
-                System.out.println(msjRecibido.contenido() == null ? "Conexión rechazada por motivo desconocido" : msjRecibido.contenido());
-                conexionRechazada = true;
-            } else {
-                System.out.println("Mensaje de tipo inesperado, " + msjRecibido.tipo() + (msjRecibido.contenido() == null ? "" : (": " + msjRecibido.contenido())));
-            }
-            System.out.println("**************************************");
-        }
-        
-        msjRecibido = MensajeProtocolo.leer(in);
-        if (msjRecibido.tipo().equals(MensajeProtocolo.Tipo.SESSION_CLOSED)) {
-            //El constructor de MensajeProtocolo verifica que contega un usuario
-            if (msjRecibido.usuario().equals(us)) {
-                us = msjRecibido.usuario();
-            } else {
-                System.err.println("Error con el mensaje de cierre de sesión, usuario no coincide con el esperado");
-            }
-        } else {
-            System.out.println("Mensaje de tipo inesperado, " + msjRecibido.tipo() + (msjRecibido.contenido() == null ? "" : (": " + msjRecibido.contenido())));
-        }
-
-        sc.close();
-        socket.close();
+    public void setConfig(Config conf) {
+        us.setConfig(conf);
     }
-    
-    public static void main(String[] args) throws IOException {
-        Scanner sc = new Scanner(System.in);
 
-        System.out.print("Nombre de usuario?: ");
-        String nombre = sc.nextLine();
-        
-        System.out.print("Contraseña?: ");
-        String password = sc.nextLine();
-        password = password == "" ? null : password;
+    public void conectar() throws IOException {
+        conectar(new Scanner(System.in));
+    }
 
-        Cliente c = new Cliente(new Usuario(nombre, password), new Config());
+    private void conectar(Scanner consola) throws IOException {
+        Config conf = getConfig();
+        try (Socket socket = new Socket(conf.getDirecServer(), conf.getPuerto());
+                ObjectOutputStream out = new ObjectOutputStream(socket.getOutputStream());
+                ObjectInputStream in = new ObjectInputStream(socket.getInputStream())) {
+            enviarLogin(out);
 
+            EstadoCliente estado = new EstadoCliente();
+            Thread lector = new Thread(
+                    () -> escucharServidor(socket, out, in, consola, conf, estado),
+                    "lector-chat-offline");
+            lector.setDaemon(true);
+            lector.start();
+
+            while (true) {
+                synchronized (estado) {
+                    while (!estado.enChat && !estado.finalizado) {
+                        try {
+                            estado.wait();
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            throw new IOException("Se interrumpió la espera de mensajes.", e);
+                        }
+                    }
+                    if (estado.finalizado) {
+                        return;
+                    }
+                }
+
+                if (!consola.hasNextLine()) {
+                    socket.close();
+                    return;
+                }
+
+                String texto = consola.nextLine();
+                synchronized (estado) {
+                    if (estado.finalizado) {
+                        return;
+                    }
+                    if (texto.equals(conf.getComand("FIN"))) {
+                        estado.enChat = false;
+                    }
+                }
+                try {
+                    enviar(out, MensajeProtocolo.text(MensajeProtocolo.Tipo.CLIENT_TEXT, texto));
+                } catch (IOException e) {
+                    synchronized (estado) {
+                        if (estado.finalizado) {
+                            return;
+                        }
+                    }
+                    throw e;
+                }
+            }
+        } catch (ConnectException e) {
+            throw new IOException("No se pudo conectar con " + conf.getDirecServer() + ":"
+                    + conf.getPuerto() + ". Comprueba la IP, el puerto y el firewall del servidor.", e);
+        }
+    }
+
+    private void escucharServidor(Socket socket, ObjectOutputStream out, ObjectInputStream in,
+            Scanner consola, Config conf, EstadoCliente estado) {
         try {
-            c.conectar();
-        } catch (ClassNotFoundException e) {
-            e.printStackTrace();
-        } catch (IOException e) {
-            e.printStackTrace();
+            while (true) {
+                MensajeProtocolo mensaje = MensajeProtocolo.leer(in);
+                switch (mensaje.tipo()) {
+                    case LOGIN_ACCEPTED:
+                        actualizarUsuario(mensaje, conf);
+                        System.out.println(mensaje.contenido());
+                        System.out.println("Escribe tus mensajes (" + conf.getComand("FIN") + " para cerrar sesión):");
+                        cambiarEstado(estado, true);
+                        break;
+                    case LOGIN_REJECTED:
+                        System.out.println(mensaje.contenido());
+                        if (!solicitarLogin(consola, out, conf)) {
+                            socket.close();
+                            finalizar(estado);
+                            return;
+                        }
+                        break;
+                    case SERVER_NOTICE:
+                    case ERROR:
+                    case CHAT_MESSAGE:
+                    case MESSAGE_ACK:
+                        System.out.println(mensaje.contenido());
+                        break;
+                    case SESSION_CLOSED:
+                        actualizarUsuario(mensaje, conf);
+                        System.out.println(mensaje.contenido());
+                        cambiarEstado(estado, false);
+                        if (!solicitarLogin(consola, out, conf)) {
+                            socket.close();
+                            finalizar(estado);
+                            return;
+                        }
+                        break;
+                    case SERVER_SHUTDOWN:
+                        actualizarUsuario(mensaje, conf);
+                        System.out.println(mensaje.contenido());
+                        finalizar(estado);
+                        socket.close();
+                        return;
+                    default:
+                        throw new IOException("Tipo de mensaje inesperado: " + mensaje.tipo());
+                }
+            }
+        } catch (IOException | ClassNotFoundException e) {
+            synchronized (estado) {
+                if (!estado.finalizado) {
+                    System.err.println("Se perdió la conexión con el servidor: " + e.getMessage());
+                    estado.finalizado = true;
+                    estado.enChat = false;
+                    estado.notifyAll();
+                }
+            }
         }
-        sc.close();
+    }
+
+    private boolean solicitarLogin(Scanner consola, ObjectOutputStream out, Config conf) throws IOException {
+        while (true) {
+            System.out.print("Nombre de usuario?: ");
+            if (!consola.hasNextLine()) {
+                return false;
+            }
+            String nombre = consola.nextLine();
+
+            System.out.print("Contraseña?: ");
+            if (!consola.hasNextLine()) {
+                return false;
+            }
+            String password = consola.nextLine();
+            if (password.isEmpty()) {
+                password = null;
+            }
+
+            us = new Usuario(nombre, password, conf);
+            enviarLogin(out);
+            return true;
+        }
+    }
+
+    private void enviarLogin(ObjectOutputStream out) throws IOException {
+        enviar(out, new MensajeProtocolo(MensajeProtocolo.Tipo.LOGIN, null,
+                us.getName(), us.getPassword(), null));
+    }
+
+    private void actualizarUsuario(MensajeProtocolo mensaje, Config configCliente) {
+        if (mensaje.usuario() != null) {
+            us = mensaje.usuario();
+            us.setConfig(configCliente);
+        }
+    }
+
+    private static void enviar(ObjectOutputStream out, MensajeProtocolo mensaje) throws IOException {
+        MensajeProtocolo.enviar(out, mensaje);
+    }
+
+    private static void cambiarEstado(EstadoCliente estado, boolean enChat) {
+        synchronized (estado) {
+            estado.enChat = enChat;
+            estado.notifyAll();
+        }
+    }
+
+    private static void finalizar(EstadoCliente estado) {
+        synchronized (estado) {
+            estado.finalizado = true;
+            estado.enChat = false;
+            estado.notifyAll();
+        }
+    }
+
+    private static final class EstadoCliente {
+        private boolean enChat;
+        private boolean finalizado;
+    }
+
+    public static void main(String[] args) throws IOException {
+        Scanner consola = new Scanner(System.in);
+        System.out.print("Nombre de usuario?: ");
+        String nombre = consola.nextLine();
+
+        System.out.print("Contraseña?: ");
+        String password = consola.nextLine();
+        if (password.isEmpty()) {
+            password = null;
+        }
+
+        Cliente cliente = new Cliente(new Usuario(nombre, password, new Config()));
+        cliente.conectar(consola);
     }
 }
