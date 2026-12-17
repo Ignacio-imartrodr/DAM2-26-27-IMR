@@ -14,8 +14,11 @@ public class Config implements Serializable {
     private String direcServer;
 
     public Config() {
-        this("shutdown", "salir", 5000 /*puerto Dinámico cualquiera*/, "localhost", '/');
-        
+        this(5000 /* puerto Dinámico cualquiera */, "localhost");
+    }
+
+    public Config(int puerto, String direcServer) {
+        this("shutdown", "salir", puerto /* puerto Dinámico cualquiera */, direcServer, '/');
     }
 
     public Config(String comandApagar, String comandFin, int puerto, String direcServer, char indicador) {
@@ -27,7 +30,7 @@ public class Config implements Serializable {
             throw new IllegalArgumentException("Los valores de comando no pueden ser null");
         }
     }
-    
+
     public boolean addComand(Comando... comandos) {
         if (comandos == null) {
             return false;
@@ -57,10 +60,18 @@ public class Config implements Serializable {
         return comandos.get(nombre.toUpperCase(Locale.ROOT));
     }
 
-    public List<Comando> getComands(){
-        List<Comando> resultado = new ArrayList<>(comandos.size()); 
-        comandos.forEach((k,v) -> resultado.add(new Comando(k, v)));
+    public List<Comando> getComands() {
+        List<Comando> resultado = new ArrayList<>(comandos.size());
+        comandos.forEach((k, v) -> resultado.add(new Comando(k, v)));
         return resultado;
+    }
+
+    public boolean isSavedComand(String texto){
+        texto = texto != null ? texto.trim() : null;
+        if (texto != null && texto.startsWith(String.valueOf(INDICADOR)) && comandos.containsValue(texto)) {
+            return true;
+        }
+        return false;
     }
 
     public void setPuerto(int puerto) {
@@ -70,11 +81,11 @@ public class Config implements Serializable {
     public int getPuerto() {
         return puerto;
     }
-    
+
     public String getDirecServer() {
         return direcServer;
     }
-    
+
     public void setDirecServer(String direcServer) {
         this.direcServer = direcServer;
     }
