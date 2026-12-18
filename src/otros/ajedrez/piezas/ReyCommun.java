@@ -3,7 +3,6 @@ package otros.ajedrez.piezas;
 import otros.ajedrez.Utilidades.PiezaException;
 
 public class ReyCommun extends Pieza {
-    //Versión "silguentón" doble
     public ReyCommun(){
         this.posicion = null;
         this.isWhite = false;
