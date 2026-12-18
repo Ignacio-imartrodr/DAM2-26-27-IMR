@@ -25,6 +25,7 @@ import java.util.Random;
  * Es decir, un cliente puede jugar si alguno de los otros jugadores tiene una
  * jugada más (alguno ya ha empezado la siguiente jugada) o si todo el resto
  * tienen sus mismas jugadas (inicia la siguiente jugada)
+ * 
  * AdivinaNum
  */
 public class AdivinaNum {
@@ -32,6 +33,7 @@ public class AdivinaNum {
     private final static int MIN_JUGADORES = 2;
     private final static Random RND = new Random();
     private int numGanador;
+    private boolean iniciado = false;
 
     AdivinaNum() {
         this.numGanador = RND.nextInt(NUM_MAX) + 1;
@@ -53,6 +55,7 @@ public class AdivinaNum {
      *         - {@code null} si {@code numGanador} = {@code num}
      */
     public Boolean valorarNum(int num) {
+        iniciado = true;
         if (numGanador < num) {
             return true;
         } else if (numGanador > num) {
@@ -69,6 +72,7 @@ public class AdivinaNum {
      * @return Número generado
      */
     public int regenerarNumGanador() {
+        iniciado = false;
         numGanador = RND.nextInt(NUM_MAX + 1);
         return numGanador;
     }
@@ -86,6 +90,11 @@ public class AdivinaNum {
     }
 
     public void setNumGanador(int numGanador) {
+        iniciado = false;
         this.numGanador = numGanador;
+    }
+
+    public boolean isIniciado() {
+        return iniciado;
     }
 }

@@ -24,12 +24,14 @@ public class Servidor {
     private volatile ServerSocket serverSocket;
     private int siguienteConexion;
     private final AdivinaNum juegoNum;
+    private int ronda;
 
     public Servidor(Config conf, String id, Set<Usuario> administradores) throws IOException {
         this.conf = Objects.requireNonNull(conf, "La configuración no puede ser null");
         this.id = id == null ? Objects.toIdentityString(this) : id;
         this.gestConex = new GestorConexiones(administradores, conf);
         this.juegoNum = new AdivinaNum();
+        this.ronda = 1;
     }
 
     public Servidor(Config conf, Usuario... administradores) throws IOException {
@@ -67,19 +69,24 @@ public class Servidor {
 
     private void funcionamiento() {
         System.out.println("Servidor encendido en el puerto " + conf.getPuerto());
-        while (!off) {
+        while (!off && !juegoNum.isIniciado()) {
             try {
-                Socket socket = serverSocket.accept();
-                ConexionServidor conexion;
-                synchronized (this) {
-                    if (off) {
-                        socket.close();
-                        continue;
+                if (!juegoNum.isIniciado()) {
+                    Socket socket = serverSocket.accept();
+                    ConexionServidor conexion;
+                    synchronized (this) {
+                        if (off) {
+                            socket.close();
+                            continue;
+                        }
+                        conexion = new ConexionServidor(++siguienteConexion, socket, this);
+                        gestConex.registrarConexion(conexion);
                     }
-                    conexion = new ConexionServidor(++siguienteConexion, socket, this);
-                    gestConex.registrarConexion(conexion);
+                    conexion.start();
+                    if (gestConex.conexionesActivas().size() == AdivinaNum.getMinJugadores()) {
+                        gestConex.avisar(gestConex.conexionesActivas(), "Ya hay suficientes jugadores, envía un número para empezar!");
+                    }
                 }
-                conexion.start();
             } catch (IOException e) {
                 if (!off) {
                     System.err.println("Error aceptando una conexión: " + e.getMessage());
@@ -158,11 +165,13 @@ public class Servidor {
         private volatile ObjectInputStream in;
         private volatile Usuario usuario;
         private volatile String claveIdUsuario;
+        private int intentos;
 
         private ConexionServidor(int idConexion, Socket socket, Servidor servidor) {
             super(String.valueOf(idConexion));
             this.socket = socket;
             this.servidor = servidor;
+            intentos = 0;
         }
 
         @Override
@@ -276,7 +285,21 @@ public class Servidor {
                     }
                 }
                 
-                //TODO ver si hay jugadores suficientes para empezar
+                //Verifica si hay jugadores suficientes para empezar la primera vez
+                if (!servidor.juegoNum.isIniciado() && servidor.gestConex.conexionesActivas().size() < AdivinaNum.getMinJugadores()) {
+                    enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ERROR,
+                                "Aún no hay suficientes jugadores para empezar, tu intento no será tenido en cuenta"));
+                    continue;
+                }
+
+                //Solo puede intentar cuando lleve menos intentos que el nº de ronda (se aumenta cuando todos lleven intentos = nº ronda)
+                if (intentos >= servidor.ronda) {
+                    //TODO aumentar ronda cuando todos tengan intentos = nº ronda y enviar cuando cambie ronda
+                    enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ERROR,
+                                "Aún faltan jugadores por hacer su intento, tu intento no será tenido en cuenta"));//TODO añadir jugadores restantes
+                    continue;
+                }
+
                 Integer num = null;
                 try {
                     num = Integer.valueOf(texto);
@@ -290,14 +313,20 @@ public class Servidor {
                     Boolean valoracion = servidor.juegoNum.valorarNum(num);
 
                     if (valoracion == null) {
-                        respuesta = "Felicidades, acerstaste!";
+                        respuesta = "Felicidades, acerstaste!\nGracias por jugar";
                         //TODO que el resto se les informe de que perdieron, quien ganó y echarlos
+                        List<ConexionServidor> resto = new ArrayList<>(servidor.gestConex.conexionesActivas());
+                        resto.remove(this);
+                        servidor.gestConex.avisar(resto, usuario.getName() + " acertó el número! Era: " + servidor.juegoNum.getNumGanador() + "\nGracias por jugar");
                     } else if (valoracion) {
                         respuesta = "El número correcto es menor";
                     } else {
                         respuesta = "El número correcto es mayor";
                     }
                     enviar(MensajeProtocolo.valoracion(valoracion, respuesta));
+                    if (valoracion == null) {
+                        servidor.apagar();
+                    }
                 } else if (num != null) {
                     enviar(MensajeProtocolo.text(MensajeProtocolo.Tipo.ERROR,
                                 "El número es del 0 al " + AdivinaNum.getNumMax() + " incluidos"));

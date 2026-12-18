@@ -152,6 +152,7 @@ public class Cliente {
     }
 
     private boolean solicitarLogin(Scanner consola, ObjectOutputStream out, Config conf) throws IOException {
+        //TODO que al usar el comando "FIN" cierre la conexion y acabe el programa
         while (true) {
             System.out.print("Nombre de usuario?: ");
             if (!consola.hasNextLine()) {
